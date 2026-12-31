@@ -17,11 +17,11 @@ namespace Client
     {
         private ContentManager m_contentManager;
         public Dictionary<uint, Entity> m_entities = new Dictionary<uint, Entity>();
-        private Systems.Network m_systemNetwork = new Systems.Network();
+        private readonly Systems.Prediction m_prediction = new Systems.Prediction();
+        private Systems.Network m_systemNetwork;
         private Systems.KeyboardInput m_systemKeyboardInput;
         private Systems.Interpolation m_systemInterpolation = new Systems.Interpolation();
         private Systems.Renderer m_systemRenderer = new Systems.Renderer();
-        private Shared.Systems.Movement m_systemMovement = new Shared.Systems.Movement();
         private SoundEffect m_crunch1;
         private SoundEffect m_crunch2;
         private SoundEffect m_crunch3;
@@ -41,10 +41,16 @@ namespace Client
 
         private Random random = new Random();
 
-        private bool isFirstEntityReceived = false;
+        public GameModel()
+        {
+            m_systemNetwork = new Systems.Network(m_prediction);
+            m_systemKeyboardInput = new Systems.KeyboardInput(m_prediction);
+        }
 
-        public int WorldWidth {get; private set; }
-        public int WorldHeight {get; private set;}
+        /// <summary>
+        /// Whether the player has a living snake.
+        /// </summary>
+        public bool isPlayerAlive { get; private set; } = false;
 
         /// <summary>
         /// This is where everything performs its update.
@@ -59,7 +65,6 @@ namespace Client
             m_systemNetwork.update(elapsedTime, MessageQueueClient.instance.getMessages());
             m_systemKeyboardInput.update(elapsedTime);
             m_systemInterpolation.update(elapsedTime);
-            m_systemMovement.update(elapsedTime);
         }
 
         public void render(TimeSpan elapsedTime, SpriteBatch spriteBatch)
@@ -96,38 +101,12 @@ namespace Client
             m_systemNetwork.registerNewEntityHandler(handleNewEntity);
             m_systemNetwork.registerRemoveEntityHandler(handleRemoveEntity);
 
-            WorldWidth = 750 * 3;
-            WorldHeight = 750 * 3;
-
-            m_systemKeyboardInput = new Systems.KeyboardInput(new List<Tuple<Shared.Components.Input.Type, Keys>>
-            {
-                Tuple.Create(Shared.Components.Input.Type.TurnUp, ControlsManager.Controls["TurnUp"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnDown, ControlsManager.Controls["TurnDown"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnLeft, ControlsManager.Controls["TurnLeft"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnRight, ControlsManager.Controls["TurnRight"])
-            });
-
-            ControlsManager.ControlsUpdated += UpdateSystemKeyboardInput;
-
             return true;
         }
 
         public void join(string name)
         {
             m_systemNetwork.join(name);
-        }
-
-        public void UpdateSystemKeyboardInput()
-        {
-            var newMappings = new List<Tuple<Shared.Components.Input.Type, Keys>>
-            {
-                Tuple.Create(Shared.Components.Input.Type.TurnUp, ControlsManager.Controls["TurnUp"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnDown, ControlsManager.Controls["TurnDown"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnLeft, ControlsManager.Controls["TurnLeft"]),
-                Tuple.Create(Shared.Components.Input.Type.TurnRight, ControlsManager.Controls["TurnRight"])
-            };
-
-            m_systemKeyboardInput.UpdateControlMappings(newMappings);
         }
 
         public void shutdown()
@@ -152,21 +131,6 @@ namespace Client
         private Entity createEntity(Shared.Messages.NewEntity message)
         {
             Entity entity = new Entity(message.id);
-
-            if (message.hasSegment)
-            {
-                entity.add(new Shared.Components.Segment());
-            }
-
-            if (message.hasQueue)
-            {
-                entity.add(new Shared.Components.TurnPointQueue());
-            }
-
-            if (message.hasTail)
-            {
-                entity.add(new Shared.Components.Tail());
-            }
 
             if (message.hasSnakeId)
             {
@@ -193,19 +157,14 @@ namespace Client
                 entity.add(new Shared.Components.Collision());
             }
 
-            if (message.hasTurnPoint)
-            {
-                entity.add(new Shared.Components.TurnPoint());
-            }
-
             if (message.hasName)
             {
                 entity.add(new Shared.Components.Name(message.name));
             }
 
-            if (message.hasPlayerType)
+            if (message.hasTrail)
             {
-                entity.add(new Shared.Components.PlayerType(message.playerType));
+                entity.add(new Shared.Components.Trail(message.trail));
             }
 
             if (message.hasFoodSpriteType)
@@ -276,7 +235,6 @@ namespace Client
             m_systemRenderer.add(entity);
             m_systemNetwork.add(entity);
             m_systemInterpolation.add(entity);
-            m_systemMovement.add(entity);
         }
 
         /// <summary>
@@ -330,26 +288,11 @@ namespace Client
                         break;
                     }
                     m_systemRenderer.triggerOnDeathParticles(id);
-                    foreach (var entity in m_entities)
-                    {
-                        if (entity.Key == id)
-                        {
-                            continue;
-                        }
-                        // remove related segments/tail
-                        if (entity.Value.contains<Shared.Components.SnakeId>() && entity.Value.get<Shared.Components.SnakeId>().id == m_entities[id].get<Shared.Components.SnakeId>().id)
-                        {
-                            m_entities.Remove(entity.Key);
-
-                            m_systemKeyboardInput.remove(entity.Key);
-                            m_systemNetwork.remove(entity.Key);
-                            m_systemRenderer.remove(entity.Key);
-                            m_systemInterpolation.remove(entity.Key);
-                            m_systemMovement.remove(entity.Key);
-                            
-                        }
-                    }
                     RecordHighScore(m_entities[id]);
+                    if (m_entities[id].contains<Shared.Components.Input>())
+                    {
+                        isPlayerAlive = false;
+                    }
                 }
 
                 m_entities.Remove(id);
@@ -357,7 +300,6 @@ namespace Client
                 m_systemNetwork.remove(id);
                 m_systemRenderer.remove(id);
                 m_systemInterpolation.remove(id);
-                m_systemMovement.remove(id);
             }
         }
 
@@ -365,15 +307,12 @@ namespace Client
         {
             Entity entity = createEntity(message);
             addEntity(entity);
-            if (entity.contains<Shared.Components.PlayerType>())
+            // Only the player's own snake can be controlled
+            if (entity.contains<Shared.Components.Input>())
             {
-                var pt = entity.get<Shared.Components.PlayerType>();
-                if (!isFirstEntityReceived && pt.playerType == "Player")
-                {
-                    isFirstEntityReceived = true;
-                    m_systemRenderer.m_playerId = entity.id;
-                    m_systemKeyboardInput.m_playerId = entity.id;
-                }
+                isPlayerAlive = true;
+                m_prediction.reset();
+                m_systemRenderer.setPlayer(entity.id);
             }
         }
 

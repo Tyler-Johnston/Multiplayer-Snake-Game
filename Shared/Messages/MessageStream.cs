@@ -9,7 +9,8 @@ namespace Shared.Messages
     public static class MessageStream
     {
         private const int HeaderSize = sizeof(UInt16) + sizeof(int);
-        private const int MaxBodySize = 64 * 1024;
+        // Leaves room for the trail of a very long snake
+        private const int MaxBodySize = 256 * 1024;
 
         public static void Write(Stream stream, Message message)
         {

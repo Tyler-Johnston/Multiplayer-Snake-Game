@@ -15,8 +15,6 @@ namespace Client
         private NetworkStream m_stream;
 
         private readonly BlockingCollection<Message> m_sendMessages = new BlockingCollection<Message>();
-        private Queue<Message> m_sendHistory = new Queue<Message>();
-        private uint m_nextMessageId = 0;
 
         private Queue<Message> m_receivedMessages = new Queue<Message>();
         private readonly object m_receivedLock = new object();
@@ -85,16 +83,6 @@ namespace Client
         }
 
         /// <summary>
-        /// Some messages need to be sent with a sequence number, when that
-        /// is needed, this send method is used.
-        /// </summary>
-        public void sendMessageWithId(Message message)
-        {
-            message.messageId = m_nextMessageId++;
-            sendMessage(message);
-        }
-
-        /// <summary>
         /// Returns the queue of all messages received since the last time
         /// this method was called.
         /// </summary>
@@ -109,26 +97,6 @@ namespace Client
         }
 
         /// <summary>
-        /// Removes all messages up to and including the lastMessageId, and
-        /// then returns a copy of the remaining messages.  This is used
-        /// during server reconciliation.
-        /// </summary>
-        public Queue<Message> getSendMessageHistory(uint lastMessageId)
-        {
-            lock (m_sendHistory)
-            {
-                // Remove messages up to and including lastMessageId
-                while (m_sendHistory.Count > 0 && m_sendHistory.Peek().messageId.Value <= lastMessageId)
-                {
-                    m_sendHistory.Dequeue();
-                }
-
-                // Make a copy of the remaining queue and return that
-                return new Queue<Message>(m_sendHistory);
-            }
-        }
-
-        /// <summary>
         /// Prepares the message queue for sending of messages.  As messages
         /// are added to the queue of messages to send, the thread created
         /// in this method sends them as soon as it can.
@@ -139,14 +107,6 @@ namespace Client
             {
                 foreach (var message in m_sendMessages.GetConsumingEnumerable())
                 {
-                    // Need to track messages with a sequence number for server reconciliation
-                    if (message.messageId.HasValue)
-                    {
-                        lock (m_sendHistory)
-                        {
-                            m_sendHistory.Enqueue(message);
-                        }
-                    }
                     MessageStream.Write(m_stream, message);
                 }
             });

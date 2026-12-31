@@ -17,7 +17,6 @@ namespace Server
 
             public readonly Socket socket;
             public readonly NetworkStream stream;
-            public uint lastMessageId = 0;
         }
 
         // A client that can't accept data for this long is dropped
@@ -34,7 +33,7 @@ namespace Server
         private Socket? m_listener;
         private int m_nextClientId = 0;
         private readonly ConcurrentDictionary<int, Client> m_clients = new();
-        private readonly BlockingCollection<(int clientId, uint? messageId, Message message)> m_sendMessages = new();
+        private readonly BlockingCollection<(int clientId, Message message)> m_sendMessages = new();
         private readonly object m_receivedLock = new();
         private Queue<Tuple<int, Message>> m_receivedMessages = new();
 
@@ -84,50 +83,22 @@ namespace Server
         /// <summary>
         /// Queue a message for the sender thread.
         /// </summary>
-        public void sendMessage(int clientId, Message message, uint? messageId = null)
+        public void sendMessage(int clientId, Message message)
         {
-            // The reason messageId is queued separately rather than directly setting it on
-            // the message at this point is that broadcast messages are not copies, but we
-            // want each message that goes out to a client to have the unique per-client
-            // last message sequence number attached to it.  Right before the message
-            // is sent in the sender thread, the messageId is set on the message, ensure
-            // the correct sequence number is sent to the client.
-            m_sendMessages.Add((clientId, messageId, message));
+            m_sendMessages.Add((clientId, message));
         }
 
         /// <summary>
-        /// Some messages go back to the client with the id of the last message
-        /// processed by the server.  This is for use in client-side server
-        /// reconciliation.
+        /// Send the message to all connected clients, optionally leaving one out.
         /// </summary>
-        public void sendMessageWithLastId(int clientId, Message message)
-        {
-            if (m_clients.TryGetValue(clientId, out var client))
-            {
-                sendMessage(clientId, message, client.lastMessageId);
-            }
-        }
-
-        /// <summary>
-        /// Send the message to all connected clients.
-        /// </summary>
-        public void broadcastMessage(Message message)
+        public void broadcastMessage(Message message, int? exceptClientId = null)
         {
             foreach (var clientId in m_clients.Keys)
             {
-                sendMessage(clientId, message);
-            }
-        }
-
-        /// <summary>
-        /// Send the message to all connected clients, but also including the
-        /// last message sequence number processed by the server.
-        /// </summary>
-        public void broadcastMessageWithLastId(Message message)
-        {
-            foreach (var clientId in m_clients.Keys)
-            {
-                sendMessageWithLastId(clientId, message);
+                if (clientId != exceptClientId)
+                {
+                    sendMessage(clientId, message);
+                }
             }
         }
 
@@ -193,15 +164,11 @@ namespace Server
 
         private void sendMessages()
         {
-            foreach (var (clientId, messageId, message) in m_sendMessages.GetConsumingEnumerable())
+            foreach (var (clientId, message) in m_sendMessages.GetConsumingEnumerable())
             {
                 if (!m_clients.TryGetValue(clientId, out var client))
                 {
                     continue;
-                }
-                if (messageId.HasValue)
-                {
-                    message.messageId = messageId.Value;
                 }
                 try
                 {
@@ -224,10 +191,6 @@ namespace Server
                 do
                 {
                     message = MessageStream.Read(client.stream, m_messageCommand);
-                    if (message.messageId.HasValue)
-                    {
-                        client.lastMessageId = message.messageId.Value;
-                    }
                     if (message is not Disconnect)
                     {
                         enqueueReceived(clientId, message);

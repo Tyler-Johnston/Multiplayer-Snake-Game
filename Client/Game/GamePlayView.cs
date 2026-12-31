@@ -73,6 +73,10 @@ namespace CS5410
                 if (!m_previouslyDown.Contains(key))
                 {
                     m_gameModel.signalKeyPressed(key);
+                    if (key == Keys.Enter && m_joined && !m_gameModel.isPlayerAlive)
+                    {
+                        m_gameModel.join(m_name);
+                    }
                     m_previouslyDown.Add(key);
                 }
             }

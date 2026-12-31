@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.Xna.Framework;
+using Shared;
 using Shared.Components;
 using Shared.Entities;
 using Shared.Messages;
+using Shared.Systems;
 using Input = Shared.Messages.Input;
 using MessageType = Shared.Messages.Type;
 
@@ -138,13 +141,25 @@ namespace Server.Tests
         }
 
         [Fact]
+        public void PlayerCanRejoinAfterDying()
+        {
+            var player = joinNewPlayer("again");
+            uint first = player.headId;
+            m_model.entities[first].get<Position>().position = new Vector2(1, 1000);
+            runUntil(() => !m_model.entities.ContainsKey(first));
+
+            player.send(new Join("again"));
+            runUntil(() => player.headId != first && m_model.entities.ContainsKey(player.headId));
+            runUntil(() => player.removed.Contains(first));
+        }
+
+        [Fact]
         public void HittingTwoSegmentsIsOneDeathAndOneKill()
         {
             var model = new GameModel();
-            var victim = addHead(model, 1, 1000, 1000);
-            var killer = addHead(model, 2, 1500, 1500);
-            model.addEntity(Shared.Entities.Segment.createSegment(2, "Textures/body", new Vector2(980, 1000), 50, 0f));
-            model.addEntity(Shared.Entities.Segment.createSegment(2, "Textures/body", new Vector2(1020, 1000), 50, 0f));
+            var victim = addSnake(model, 1, 0, new Vector2(1000, 900), new Vector2(1000, 1000));
+            // Its two pieces are at x = 975 and 1025, both touching the victim's head
+            var killer = addSnake(model, 2, 1, new Vector2(1100, 1000), new Vector2(925, 1000));
 
             model.update(Tick);
 
@@ -156,10 +171,8 @@ namespace Server.Tests
         public void SnakesCanKillEachOtherInTheSameTick()
         {
             var model = new GameModel();
-            var first = addHead(model, 1, 500, 500);
-            var second = addHead(model, 2, 1500, 1500);
-            model.addEntity(Shared.Entities.Segment.createSegment(1, "Textures/body", new Vector2(1500, 1500), 50, 0f));
-            model.addEntity(Shared.Entities.Segment.createSegment(2, "Textures/body", new Vector2(500, 500), 50, 0f));
+            var first = addSnake(model, 1, 0, new Vector2(600, 500), new Vector2(500, 500));
+            var second = addSnake(model, 2, 0, new Vector2(450, 540), new Vector2(550, 540));
 
             model.update(Tick);
 
@@ -167,16 +180,48 @@ namespace Server.Tests
             Assert.False(model.entities.ContainsKey(second.id));
         }
 
-        private static Entity addHead(GameModel model, int snakeId, float x, float y)
+        [Fact]
+        public void EatingMakesTheSnakeLonger()
         {
-            var head = Snake.createHead(snakeId, "Textures/head", "test", new Vector2(x, y), 50, 0f, 0, 0);
-            model.addEntity(head);
-            return head;
+            var model = new GameModel();
+            var snake = addSnake(model, 1, 0, new Vector2(400, 500), new Vector2(500, 500));
+            int before = SnakeMotion.pieces(snake).Count;
+            model.addFood(new Vector2(500, 500), 30);
+
+            model.update(Tick);
+
+            Assert.Equal(1, snake.get<Score>().score);
+            Assert.Equal(before + 1, SnakeMotion.pieces(snake).Count);
+        }
+
+        [Fact]
+        public void SnakesSpawnWithRoomToMove()
+        {
+            var model = new GameModel();
+            var other = addSnake(model, 1, 30, new Vector2(500, 1125), new Vector2(1900, 1125));
+            for (int i = 0; i < 200; i++)
+            {
+                var (position, orientation) = model.findSpawn();
+                float toWall = orientation == 0 ? Arena.Size - position.X : position.X;
+                Assert.True(toWall >= Arena.Size / 2 - 1, $"Facing a wall {toWall} away");
+                Assert.InRange(position.Y, 400, Arena.Size - 400);
+                Assert.All(SnakeMotion.pieces(other), piece => Assert.True(Vector2.Distance(piece.position, position) > 100));
+            }
+        }
+
+        private static Entity addSnake(GameModel model, int snakeId, int score, params Vector2[] trail)
+        {
+            var snake = Snake.create(snakeId, "Textures/head", "test", trail[^1], 0, 50, 0);
+            snake.get<Score>().score = score;
+            snake.remove<Trail>();
+            snake.add(new Trail(trail));
+            model.addEntity(snake);
+            return snake;
         }
 
         private static Input turn(uint entityId)
         {
-            return new Input(entityId, new List<Shared.Components.Input.Type> { Shared.Components.Input.Type.TurnUp }, Tick);
+            return new Input(entityId, new List<Shared.Components.Input.Type> { Shared.Components.Input.Type.TurnUp }, 16);
         }
 
         private Player connect()
@@ -237,7 +282,8 @@ namespace Server.Tests
             private readonly TcpClient m_client;
             public volatile bool joined;
             public volatile bool closed;
-            public uint headId;
+            public volatile uint headId;
+            public readonly ConcurrentBag<uint> removed = new();
 
             public Player(int port)
             {
@@ -258,10 +304,15 @@ namespace Server.Tests
                     while (true)
                     {
                         // Only the player's own snake is sent with an input component
-                        if (MessageStream.Read(stream, Accepted) is NewEntity { hasInput: true } head)
+                        switch (MessageStream.Read(stream, Accepted))
                         {
-                            headId = head.id;
-                            joined = true;
+                            case NewEntity { hasInput: true } head:
+                                headId = head.id;
+                                joined = true;
+                                break;
+                            case RemoveEntity remove:
+                                removed.Add(remove.id);
+                                break;
                         }
                     }
                 }

@@ -13,6 +13,13 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
 
+  <!-- The parts of the client that can be tested without a window -->
+  <ItemGroup>
+    <Compile Include="..\Client\Components\Goal.cs" Link="Client\Goal.cs" />
+    <Compile Include="..\Client\Systems\Interpolation.cs" Link="Client\Interpolation.cs" />
+    <Compile Include="..\Client\Systems\Prediction.cs" Link="Client\Prediction.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Server\Server.csproj" />
   </ItemGroup>

@@ -11,21 +11,6 @@ namespace Shared.Messages
         {
             this.id = entity.id;
 
-            if (entity.contains<Components.Segment>())
-            {
-                this.hasSegment = true;
-            }
-            
-            if (entity.contains<Components.TurnPointQueue>())
-            {
-                this.hasQueue = true;
-            }
-
-            if (entity.contains<Components.Tail>())
-            {
-                this.hasTail = true;
-            }
-
             if (entity.contains<SnakeId>())
             {
                 this.hasSnakeId = true;
@@ -44,11 +29,6 @@ namespace Shared.Messages
                 this.killCount = entity.get<KillCount>().killCount;
             }
 
-            if (entity.contains<Shared.Components.TurnPoint>())
-            {
-                this.hasTurnPoint = true;
-            }
-
             if (entity.contains<Shared.Components.Food>())
             {
                 this.hasFood = true;
@@ -65,10 +45,10 @@ namespace Shared.Messages
                 this.name = entity.get<Name>().name;
             }
 
-            if (entity.contains<PlayerType>())
+            if (entity.contains<Trail>())
             {
-                this.hasPlayerType = true;
-                this.playerType = entity.get<PlayerType>().playerType;
+                this.hasTrail = true;
+                this.trail = new List<Vector2>(entity.get<Trail>().points);
             }
 
             if (entity.contains<FoodSpriteType>())
@@ -130,8 +110,6 @@ namespace Shared.Messages
         // Collision Component
         public bool hasCollision { get; private set; } = false;
 
-        public bool hasSegment {get; private set; } = false;
-
         // SnakeId
         public bool hasSnakeId { get; private set; } = false;
         public int snakeId {  get; private set; }
@@ -139,26 +117,21 @@ namespace Shared.Messages
 
         // Score
         public bool hasScore { get; private set; } = false;
-        public bool hasTail { get; private set; } = false;
 
         public int score {  get; private set; }
-        public bool hasQueue { get; private set; } = false;
 
 
         // Kill Count
         public bool hasKillCount { get; private set; } = false;
         public int killCount {  get; private set; }
 
-        // Turn Point
-        public bool hasTurnPoint { get; private set; } = false;
-
         // Name
         public bool hasName { get; private set; } = false;
         public string name { get; private set; }
 
-        // PlayerType
-        public bool hasPlayerType { get; private set; } = false;
-        public string playerType { get; private set; }
+        // Trail
+        public bool hasTrail { get; private set; } = false;
+        public List<Vector2> trail { get; private set; } = new List<Vector2>();
 
         // FoodSpriteType
         public bool hasFoodSpriteType { get; private set; } = false;
@@ -191,10 +164,6 @@ namespace Shared.Messages
 
             data.AddRange(base.serialize());
             data.AddRange(BitConverter.GetBytes(id));
-            data.AddRange(BitConverter.GetBytes(hasQueue));
-
-            data.AddRange(BitConverter.GetBytes(hasSegment));
-            data.AddRange(BitConverter.GetBytes(hasTail));
 
             data.AddRange(BitConverter.GetBytes(hasSnakeId));
             if (hasSnakeId)
@@ -214,8 +183,6 @@ namespace Shared.Messages
                 data.AddRange(BitConverter.GetBytes(killCount));
             }
 
-            data.AddRange(BitConverter.GetBytes(hasTurnPoint));
-
             data.AddRange(BitConverter.GetBytes(hasFood));
 
             data.AddRange(BitConverter.GetBytes(hasCollision));
@@ -227,11 +194,15 @@ namespace Shared.Messages
                 data.AddRange(Encoding.UTF8.GetBytes(name));
             }
 
-            data.AddRange(BitConverter.GetBytes(hasPlayerType));
-            if (hasPlayerType)
+            data.AddRange(BitConverter.GetBytes(hasTrail));
+            if (hasTrail)
             {
-                data.AddRange(BitConverter.GetBytes(playerType.Length));
-                data.AddRange(Encoding.UTF8.GetBytes(playerType));
+                data.AddRange(BitConverter.GetBytes(trail.Count));
+                foreach (var point in trail)
+                {
+                    data.AddRange(BitConverter.GetBytes(point.X));
+                    data.AddRange(BitConverter.GetBytes(point.Y));
+                }
             }
 
             data.AddRange(BitConverter.GetBytes(hasFoodSpriteType));
@@ -290,15 +261,6 @@ namespace Shared.Messages
             this.id = BitConverter.ToUInt32(data, offset);
             offset += sizeof(uint);
 
-            this.hasQueue = BitConverter.ToBoolean(data, offset);
-            offset += sizeof(bool);
-
-            this.hasSegment = BitConverter.ToBoolean(data, offset);
-            offset += sizeof(bool);
-
-            this.hasTail = BitConverter.ToBoolean(data, offset);
-            offset += sizeof(bool);
-
             this.hasSnakeId = BitConverter.ToBoolean(data, offset);
             offset += sizeof(bool);
             if (hasSnakeId)
@@ -323,9 +285,6 @@ namespace Shared.Messages
                 offset += sizeof(Int32);
             }
 
-            this.hasTurnPoint = BitConverter.ToBoolean(data, offset);
-            offset+= sizeof(bool);
-
             this.hasFood = BitConverter.ToBoolean(data, offset);
             offset+= sizeof(bool);
 
@@ -342,14 +301,17 @@ namespace Shared.Messages
                 offset += nameSize;
             }
 
-            this.hasPlayerType = BitConverter.ToBoolean(data, offset);
+            this.hasTrail = BitConverter.ToBoolean(data, offset);
             offset += sizeof(bool);
-            if (hasPlayerType)
+            if (hasTrail)
             {
-                int playerTypeSize = BitConverter.ToInt32(data, offset);
+                int pointCount = BitConverter.ToInt32(data, offset);
                 offset += sizeof(Int32);
-                this.playerType = Encoding.UTF8.GetString(data, offset, playerTypeSize);
-                offset += playerTypeSize;
+                for (int i = 0; i < pointCount; i++)
+                {
+                    trail.Add(new Vector2(BitConverter.ToSingle(data, offset), BitConverter.ToSingle(data, offset + sizeof(Single))));
+                    offset += 2 * sizeof(Single);
+                }
             }
 
             this.hasFoodSpriteType = BitConverter.ToBoolean(data, offset);
@@ -358,7 +320,7 @@ namespace Shared.Messages
             {
                 int foodSpriteTypeSize = BitConverter.ToInt32(data, offset);
                 offset += sizeof(Int32);
-                this.playerType = Encoding.UTF8.GetString(data, offset, foodSpriteTypeSize);
+                this.foodSpriteType = Encoding.UTF8.GetString(data, offset, foodSpriteTypeSize);
                 offset += foodSpriteTypeSize;
             }
 

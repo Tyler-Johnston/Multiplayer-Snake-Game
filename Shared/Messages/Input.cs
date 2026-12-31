@@ -3,22 +3,22 @@ namespace Shared.Messages
 {
     public class Input : Message
     {
-        public Input(uint entityId, List<Components.Input.Type> inputs, TimeSpan elapsedTime) : base(Messages.Type.Input)
+        public Input(uint entityId, List<Components.Input.Type> inputs, float elapsedMs) : base(Messages.Type.Input)
         {
             this.entityId = entityId;
             this.inputs = inputs;
-            this.elapsedTime = elapsedTime;
+            this.elapsedMs = elapsedMs;
         }
 
         public Input() : base(Messages.Type.Input)
         {
-            this.elapsedTime = TimeSpan.Zero;
             this.inputs = new List<Components.Input.Type>();
         }
 
         public uint entityId { get; private set; }
         public List<Components.Input.Type> inputs { get; private set; }
-        public TimeSpan elapsedTime { get; private set; }
+        // How long the snake moved for after turning
+        public float elapsedMs { get; private set; }
 
         public override byte[] serialize()
         {
@@ -34,7 +34,7 @@ namespace Shared.Messages
                 data.AddRange(BitConverter.GetBytes((UInt16)input));
             }
 
-            data.AddRange(BitConverter.GetBytes(elapsedTime.Milliseconds));
+            data.AddRange(BitConverter.GetBytes(elapsedMs));
 
             return data.ToArray();
         }
@@ -56,8 +56,8 @@ namespace Shared.Messages
                 inputs.Add(input);
             }
 
-            elapsedTime = new TimeSpan( 0, 0, 0, 0, BitConverter.ToInt32(data, offset));
-            offset += sizeof(Int32);
+            elapsedMs = BitConverter.ToSingle(data, offset);
+            offset += sizeof(Single);
 
             return offset;
         }

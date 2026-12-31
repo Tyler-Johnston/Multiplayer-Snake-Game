@@ -4,7 +4,9 @@ using Microsoft.Xna.Framework.Graphics;
 using Shared.Entities;
 using System;
 using Microsoft.Xna.Framework.Content;
+using Shared;
 using Shared.Components;
+using Shared.Systems;
 using System.Linq;
 using CS5410.Particles;
 
@@ -22,9 +24,9 @@ namespace Client.Systems
         int VPW = 1300;
         int VPH = 750;
 
-        private int WorldHeight = 750 * 3;
-        private int WorldWidth = 750 * 3;     
-        public uint? m_playerId = null;
+        private const int WorldHeight = Arena.Size;
+        private const int WorldWidth = Arena.Size;
+        private uint? m_playerId = null;
         private uint? playerScore = null;
         private uint? killCount = null;
         private uint? highestPosition = null;
@@ -87,6 +89,17 @@ namespace Client.Systems
 
         public override void update(TimeSpan elapsedTime) { }
 
+        /// <summary>
+        /// Follow a new snake, forgetting the results of the last one.
+        /// </summary>
+        public void setPlayer(uint id)
+        {
+            m_playerId = id;
+            playerScore = null;
+            killCount = null;
+            highestPosition = null;
+        }
+
 
         public void update(TimeSpan elapsedTime, SpriteBatch spriteBatch)
         {
@@ -124,6 +137,7 @@ namespace Client.Systems
                 spriteBatch.DrawString(m_font, $"Final Score: {playerScore.Value}", new Vector2(550,250), Color.White);
                 spriteBatch.DrawString(m_font, $"Kill Count: {killCount.Value}", new Vector2(550,315), Color.White);
                 spriteBatch.DrawString(m_font, $"Highest Position: {highestPosition.Value}", new Vector2(550,380), Color.White);
+                spriteBatch.DrawString(m_font, "Press Enter to play again", new Vector2(550,445), Color.White);
             }
 
             RenderScoreBoard(spriteBatch);
@@ -183,29 +197,8 @@ namespace Client.Systems
             {
                 Entity entity = m_entities[m_playerId.Value];
                 var position = entity.get<Shared.Components.Position>().position;
-                var orientation = entity.get<Shared.Components.Position>().orientation;
-                var size = entity.get<Shared.Components.Size>().size;
-                var texture = entity.get<Components.Sprite>().texture;
-                var texCenter = entity.get<Components.Sprite>().center;
-
                 m_viewportOffsetX = (int)Math.Min(Math.Max(position.X - VPW / 2, 0), WorldWidth - VPW);
                 m_viewportOffsetY = (int)Math.Min(Math.Max(position.Y - VPH / 2, 0), WorldHeight - VPH);
-
-                // Build a rectangle centered at position, with width/height of size
-                int playerX = (m_viewportOffsetX == 0 || m_viewportOffsetX == WorldWidth - VPW) ? (int)position.X : (int)(VPW / 2);
-                int playerY = (m_viewportOffsetY == 0 || m_viewportOffsetY == WorldWidth - VPH) ? (int)position.Y : (int)(VPH / 2);
-                int viewportMaxXThreshold = WorldWidth - VPW / 2;
-                int playerXOffset = WorldWidth - VPW;
-                if (playerX > viewportMaxXThreshold)
-                {
-                    playerX = playerX - playerXOffset;
-                }
-                int viewportMaxYThreshold = WorldWidth - VPH / 2;
-                int playerYOffset = WorldWidth - VPH;
-                if (playerY > viewportMaxYThreshold)
-                {
-                    playerY = playerY - playerYOffset;
-                }
             }
         }
 
@@ -230,41 +223,44 @@ namespace Client.Systems
         {
             var pos = entity.get<Shared.Components.Position>().position;
             var orientation = entity.get<Shared.Components.Position>().orientation;
-            int entityX = (int)(pos.X - m_viewportOffsetX);
-            int entityY = (int)(pos.Y - m_viewportOffsetY);
             var size = entity.get<Shared.Components.Size>().size;
-            var texture = entity.get<Components.Sprite>().texture;
-            var texCenter = entity.get<Components.Sprite>().center;
 
-            Rectangle rectangle = new Rectangle(
-                entityX,
-                entityY,
-                (int)size.X,
-                (int)size.Y
-            );
-
-            spriteBatch.Draw(
-                texture, 
-                rectangle, 
-                null,
-                Color.White,
-                orientation,
-                texCenter,
-                SpriteEffects.None,
-                0
-            );
+            if (entity.contains<Trail>())
+            {
+                string suffix = entity.contains<Input>() ? "" : "_enemy";
+                var body = m_contentManager.Load<Texture2D>("Textures/body" + suffix);
+                var tail = m_contentManager.Load<Texture2D>("Textures/tail" + suffix);
+                var pieces = SnakeMotion.pieces(entity);
+                // From the tail forward, so each piece overlaps the one behind it
+                for (int i = pieces.Count - 1; i >= 0; i--)
+                {
+                    drawSprite(spriteBatch, i == pieces.Count - 1 ? tail : body, pieces[i].position, size, pieces[i].orientation);
+                }
+            }
+            drawSprite(spriteBatch, entity.get<Components.Sprite>().texture, pos, size, orientation);
 
             if (entity.contains<Shared.Components.Name>())
             {
                 var name = entity.get<Shared.Components.Name>().name;
                 Vector2 textPosition = new Vector2(
-                    entityX, 
-                    entityY - 70);
+                    (int)(pos.X - m_viewportOffsetX),
+                    (int)(pos.Y - m_viewportOffsetY) - 70);
 
                 spriteBatch.DrawString(m_font, name, textPosition, Color.White);
             }
             m_renderFood.draw(spriteBatch, m_particleSystemFood);
             m_renderDeath.draw(spriteBatch, m_particleSystemDeath);
+        }
+
+        private void drawSprite(SpriteBatch spriteBatch, Texture2D texture, Vector2 position, Vector2 size, float orientation)
+        {
+            var rectangle = new Rectangle(
+                (int)(position.X - m_viewportOffsetX),
+                (int)(position.Y - m_viewportOffsetY),
+                (int)size.X,
+                (int)size.Y);
+            var center = new Vector2(texture.Width / 2, texture.Height / 2);
+            spriteBatch.Draw(texture, rectangle, null, Color.White, orientation, center, SpriteEffects.None, 0);
         }
     }
 }

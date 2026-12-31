@@ -1,66 +1,91 @@
-﻿
+using Client.Components;
 using Microsoft.Xna.Framework;
+using Shared.Components;
 using Shared.Entities;
+using Shared.Systems;
 using System;
 
 namespace Client.Systems
 {
+    /// <summary>
+    /// Moves other players' snakes through the places the server reports, at
+    /// their normal speed. They are shown slightly late so that there is
+    /// usually somewhere to go next.
+    /// </summary>
     public class Interpolation : Shared.Systems.System
     {
+        private const float DelayMs = 100;
+        private const float MaxDelayMs = 300;
+
         public Interpolation() :
-            base(
-                typeof(Shared.Components.Position),
-                typeof(Shared.Components.Movement)
-                )
+            base(typeof(Position), typeof(Movement), typeof(Trail))
         {
         }
 
         /// <summary>
-        /// Interested in entities that have both Movement and Position components,
-        /// but not if they have an Input component.  Furthermore, this
-        /// system adds an Goal component in order to properly update the
-        /// entity's state during the update stage.
+        /// The player's own snake is the one with an Input component, and is
+        /// moved by Prediction instead.
         /// </summary>
         public override bool add(Entity entity)
         {
-            bool interested = false;
-            if (!entity.contains<Shared.Components.Input>())
+            if (entity.contains<Input>() || !base.add(entity))
             {
-                if (base.add(entity))
-                {
-                    interested = true;
-                    var position = entity.get<Shared.Components.Position>();
-                    entity.add(new Components.Goal(position.position, position.orientation));
-                }
+                return false;
             }
-
-            return interested;
+            entity.add(new Goal());
+            return true;
         }
 
-        /// <summary>
-        /// Move each entity close to its goal.
-        /// </summary>
         public override void update(TimeSpan elapsedTime)
         {
             foreach (var entity in m_entities.Values)
             {
-                var position = entity.get<Shared.Components.Position>();
-                var goal = entity.get<Components.Goal>();
-
-                if (goal.updateWindow > TimeSpan.Zero && goal.updatedTime < goal.updateWindow)
-                {
-                    goal.updatedTime += elapsedTime;
-                    var updateFraction = (float)elapsedTime.Milliseconds / goal.updateWindow.Milliseconds;
-
-                    // Turn first
-                    position.orientation = position.orientation - (goal.startOrientation - goal.goalOrientation) * updateFraction;
-
-                    // Then move
-                    position.position = new Vector2(
-                        position.position.X - (goal.startPosition.X - goal.goalPosition.X) * updateFraction,
-                        position.position.Y - (goal.startPosition.Y - goal.goalPosition.Y) * updateFraction);
-                }
+                follow(entity, (float)elapsedTime.TotalMilliseconds);
             }
+        }
+
+        private static void follow(Entity entity, float milliseconds)
+        {
+            var goal = entity.get<Goal>();
+            var position = entity.get<Position>();
+            float moveRate = entity.get<Movement>().moveRate;
+
+            float remaining = 0;
+            Vector2 from = position.position;
+            foreach (var waypoint in goal.waypoints)
+            {
+                remaining += Vector2.Distance(from, waypoint.position);
+                from = waypoint.position;
+            }
+
+            if (goal.waiting && remaining < moveRate * DelayMs)
+            {
+                return;
+            }
+            goal.waiting = false;
+
+            float distance = moveRate * milliseconds;
+            // Catch up if too far behind, such as after a network hiccup
+            distance = Math.Max(distance, remaining - moveRate * MaxDelayMs);
+
+            while (goal.waypoints.Count > 0)
+            {
+                var next = goal.waypoints.Peek();
+                Vector2 toNext = next.position - position.position;
+                float length = toNext.Length();
+                if (length > distance)
+                {
+                    position.position += toNext * (distance / length);
+                    SnakeMotion.recordTrail(entity);
+                    return;
+                }
+                distance -= length;
+                position.position = next.position;
+                position.orientation = next.orientation;
+                SnakeMotion.recordTrail(entity);
+                goal.waypoints.Dequeue();
+            }
+            goal.waiting = true;
         }
     }
 }

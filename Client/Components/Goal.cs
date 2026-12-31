@@ -1,24 +1,15 @@
-﻿
 using Microsoft.Xna.Framework;
-using System;
+using System.Collections.Generic;
 
 namespace Client.Components
 {
+    /// <summary>
+    /// Places the server has reported for another player's snake that it
+    /// hasn't been shown reaching yet.
+    /// </summary>
     public class Goal : Shared.Components.Component
     {
-        public Goal(Vector2 position, float orientation)
-        {
-            startPosition = position;
-            goalPosition = position;
-            startOrientation = orientation;
-            goalOrientation = orientation;
-        }
-
-        public Vector2 startPosition {  get; set; }
-        public Vector2 goalPosition { get; set; }
-        public float startOrientation { get; set; }
-        public float goalOrientation { get; set; }
-        public TimeSpan updateWindow {  get; set; }
-        public TimeSpan updatedTime { get; set; }
+        public Queue<(Vector2 position, float orientation)> waypoints { get; } = new();
+        public bool waiting { get; set; } = true;
     }
 }

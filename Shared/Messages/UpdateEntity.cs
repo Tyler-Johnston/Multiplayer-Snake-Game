@@ -8,7 +8,7 @@ namespace Shared.Messages
 {
     public class UpdateEntity : Message
     {
-        public UpdateEntity(Entity entity, TimeSpan updateWindow) : base(Type.UpdateEntity)
+        public UpdateEntity(Entity entity) : base(Type.UpdateEntity)
         {
             this.id = entity.id;
 
@@ -30,8 +30,6 @@ namespace Shared.Messages
                 this.hasKillCount = true;
                 this.killCount = entity.get<KillCount>().killCount;
             }
-
-            this.updateWindow = updateWindow;
         }
 
         public UpdateEntity(): base(Type.UpdateEntity)
@@ -52,9 +50,6 @@ namespace Shared.Messages
         // Kill Count
         public bool hasKillCount { get; private set; } = false;
         public int killCount { get; private set; }
-
-        // Only the milliseconds are used/serialized
-        public TimeSpan updateWindow { get; private set; } = TimeSpan.Zero;
 
         public override byte[] serialize()
         {
@@ -82,8 +77,6 @@ namespace Shared.Messages
             {
                 data.AddRange(BitConverter.GetBytes(killCount));
             }
-
-            data.AddRange(BitConverter.GetBytes(updateWindow.Milliseconds));
 
             return data.ToArray();
         }
@@ -123,9 +116,6 @@ namespace Shared.Messages
                 this.killCount = BitConverter.ToInt32(data, offset);
                 offset += sizeof(int);
             }
-
-            this.updateWindow = new TimeSpan(0, 0, 0, 0, BitConverter.ToInt32(data, offset));
-            offset += sizeof(Int32);
 
             return offset;
         }

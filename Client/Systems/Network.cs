@@ -4,8 +4,6 @@ using Shared.Components;
 using Shared.Messages;
 using System;
 using System.Collections.Generic;
-using System.Net.Mail;
-using System.Runtime.InteropServices;
 
 namespace Client.Systems
 {
@@ -18,16 +16,16 @@ namespace Client.Systems
         private Dictionary<Shared.Messages.Type, Handler> m_commandMap = new Dictionary<Shared.Messages.Type, Handler>();
         private RemoveEntityHandler m_removeEntityHandler;
         private NewEntityHandler m_newEntityHandler;
-        private uint m_lastMessageId = 0;
-        private HashSet<uint> m_updatedEntities = new HashSet<uint>();
+        private readonly Prediction m_prediction;
 
         /// <summary>
         /// Primary activity in the constructor is to setup the command map
         // that maps from message types to their handlers.
         /// </summary>
-        public Network() :
+        public Network(Prediction prediction) :
             base(typeof(Shared.Components.Position))
         {
+            m_prediction = prediction;
 
             registerHandler(Shared.Messages.Type.ConnectAck, (TimeSpan elapsedTime, Message message) =>
             {
@@ -59,8 +57,6 @@ namespace Client.Systems
         /// </summary>
         public void update(TimeSpan elapsedTime, Queue<Message> messages)
         {
-            m_updatedEntities.Clear();
-
             if (messages != null)
             {
                 while (messages.Count > 0)
@@ -69,56 +65,6 @@ namespace Client.Systems
                     if (m_commandMap.ContainsKey(message.type))
                     {
                         m_commandMap[message.type](elapsedTime, message);
-                    }
-
-                    if (message.messageId.HasValue)
-                    {
-                        m_lastMessageId = message.messageId.Value;
-                    }
-                }
-            }
-
-            // After processing all the messages, perform server reconciliation by
-            // resimulating the inputs from any sent messages not yet acknowledged by the server.
-            var sent = MessageQueueClient.instance.getSendMessageHistory(m_lastMessageId);
-            while (sent.Count > 0)
-            {
-                var message = (Shared.Messages.Input)sent.Dequeue();
-                if (message.type == Shared.Messages.Type.Input && m_entities.ContainsKey(message.entityId))
-                {
-                    var entity = m_entities[message.entityId];
-                    if (m_updatedEntities.Contains(entity.id))
-                    {
-                        foreach (var input in message.inputs)
-                        {
-                            switch (input)
-                            {
-                                case Shared.Components.Input.Type.TurnDownLeft:
-                                    Shared.Entities.Utility.turnDownLeft(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnDownRight:
-                                    Shared.Entities.Utility.turnDownRight(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnUpRight:
-                                    Shared.Entities.Utility.turnUpRight(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnUpLeft:
-                                    Shared.Entities.Utility.turnUpLeft(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnLeft:
-                                    Shared.Entities.Utility.turnLeft(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnRight:
-                                    Shared.Entities.Utility.turnRight(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnUp:
-                                    Shared.Entities.Utility.turnUp(entity);
-                                    break;
-                                case Shared.Components.Input.Type.TurnDown:
-                                    Shared.Entities.Utility.turnDown(entity);
-                                    break;
-                            }
-                        }
                     }
                 }
             }
@@ -176,38 +122,22 @@ namespace Client.Systems
             {
                 var entity = m_entities[message.id];
 
-                if (m_entities.ContainsKey(message.id))
+                if (message.hasScore && entity.contains<Score>())
                 {
-                    if (message.hasScore && entity.contains<Score>())
-                    {
-                        entity.get<Score>().score = message.score;
-                        m_updatedEntities.Add(entity.id);
-                    }
-                    if (message.hasKillCount && entity.contains<KillCount>())
-                    {
-                        entity.get<KillCount>().killCount = message.killCount;
-                        m_updatedEntities.Add(entity.id);
-                    }
+                    entity.get<Score>().score = message.score;
                 }
-                if (entity.contains<Components.Goal>() && message.hasPosition)
+                if (message.hasKillCount && entity.contains<KillCount>())
                 {
-                    var position = entity.get<Position>();
-                    var goal = entity.get<Components.Goal>();
-
-                    goal.updateWindow = message.updateWindow;
-                    goal.updatedTime = TimeSpan.Zero;
-                    goal.goalPosition = new Vector2(message.position.X, message.position.Y);
-                    goal.goalOrientation = message.orientation;
-
-                    goal.startPosition = position.position;
-                    goal.startOrientation = position.orientation;
+                    entity.get<KillCount>().killCount = message.killCount;
                 }
-                else if (entity.contains<Position>() && message.hasPosition)
-                {
-                    entity.get<Position>().position = message.position;
-                    entity.get<Position>().orientation = message.orientation;
 
-                    m_updatedEntities.Add(entity.id);
+                if (message.hasPosition && entity.contains<Components.Goal>())
+                {
+                    entity.get<Components.Goal>().waypoints.Enqueue((message.position, message.orientation));
+                }
+                else if (message.hasPosition && message.messageId.HasValue && entity.contains<Shared.Components.Input>())
+                {
+                    m_prediction.reconcile(entity, message.messageId.Value, message.position, message.orientation);
                 }
             }
         }

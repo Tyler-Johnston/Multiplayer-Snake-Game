@@ -15,17 +15,20 @@ namespace Server.Systems
         private DisconnectHandler m_disconnectHandler;
 
         private HashSet<uint> m_reportThese = new HashSet<uint>();
+        private readonly Func<int, uint, bool> m_ownsEntity;
 
         /// <summary>
         /// Primary activity in the constructor is to setup the command map
         /// that maps from message types to their handlers.
         /// </summary>
-        public Network() :
+        /// <param name="ownsEntity">Whether a client controls the given entity</param>
+        public Network(Func<int, uint, bool> ownsEntity) :
             base(
                 typeof(Shared.Components.Movement),
                 typeof(Shared.Components.Position)
             )
         {
+            m_ownsEntity = ownsEntity;
 
             // Register our own disconnect handler
             registerHandler(Shared.Messages.Type.Disconnect, (int clientId, TimeSpan elapsedTime, Shared.Messages.Message message) =>
@@ -39,7 +42,7 @@ namespace Server.Systems
             // Register our own input handler
             registerHandler(Shared.Messages.Type.Input, (int clientId, TimeSpan elapsedTime, Shared.Messages.Message message) =>
             {
-                handleInput((Shared.Messages.Input)message);
+                handleInput(clientId, (Shared.Messages.Input)message);
             });
         }
 
@@ -90,9 +93,13 @@ namespace Server.Systems
         /// to the registered input handler.
         /// </summary>
         /// <param name="message"></param>
-        private void handleInput(Shared.Messages.Input message)
+        private void handleInput(int clientId, Shared.Messages.Input message)
         {
-            var entity = m_entities[message.entityId];
+            // Input can arrive after the snake has died, and clients may only steer their own
+            if (!m_ownsEntity(clientId, message.entityId) || !m_entities.TryGetValue(message.entityId, out var entity))
+            {
+                return;
+            }
             Entity? turnPoint = null;
             foreach (var input in message.inputs)
             {
@@ -174,7 +181,11 @@ namespace Server.Systems
         {
             foreach (var entityId in m_reportThese)
             {
-                var entity = m_entities[entityId];
+                // The player may have disconnected right after their input
+                if (!m_entities.TryGetValue(entityId, out var entity))
+                {
+                    continue;
+                }
                 var message = new Shared.Messages.UpdateEntity(entity, elapsedTime);
                 MessageQueueServer.instance.broadcastMessage(message);
             }

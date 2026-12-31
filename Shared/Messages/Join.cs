@@ -23,8 +23,9 @@ namespace Shared.Messages
         {
             List<byte> data = new List<byte>();
             data.AddRange(base.serialize());
-            data.AddRange(BitConverter.GetBytes(name.Length));
-            data.AddRange(Encoding.UTF8.GetBytes(name));
+            byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+            data.AddRange(BitConverter.GetBytes(nameBytes.Length));
+            data.AddRange(nameBytes);
             return data.ToArray();
         }
 

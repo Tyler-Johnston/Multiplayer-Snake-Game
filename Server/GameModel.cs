@@ -14,6 +14,7 @@ namespace Server
         private int m_nextFoodId = 0;
         private HashSet<int> m_clients = new HashSet<int>();
         private Dictionary<uint, Entity> m_entities = new Dictionary<uint, Entity>();
+        internal IReadOnlyDictionary<uint, Entity> entities => m_entities;
         private Dictionary<int, uint> m_clientToEntityId = new Dictionary<int, uint>();
         private List<Entity> m_foodList = new List<Entity>();
         private int minX = 0;
@@ -29,9 +30,15 @@ namespace Server
         private float foodAnimateTime = 0f;
         private int minFoodSize = 20;
         private int maxFoodSize = 70;
+        private const int maxNameLength = 12;
 
-        Systems.Network m_systemNetwork = new Server.Systems.Network();
+        Systems.Network m_systemNetwork;
         Shared.Systems.Movement m_systemMovement = new Shared.Systems.Movement();
+
+        public GameModel()
+        {
+            m_systemNetwork = new Server.Systems.Network(ownsEntity);
+        }
 
         /// <summary>
         /// This is where the server-side simulation takes place.  Messages
@@ -64,8 +71,8 @@ namespace Server
 
         private void checkSnakeCollision(TimeSpan elapsedTime)
         {
-            List<uint> toRemove = new List<uint>();
-            List<uint> updateKills = new List<uint>();
+            // Which snakes died, and the id of the snake each one ran into
+            List<(uint headId, int killerId)> deaths = new List<(uint, int)>();
             foreach (var snakeEntity in m_entities.Values)
             {
                 if (snakeEntity.contains<Shared.Components.SnakeId>() && snakeEntity.contains<Shared.Components.PlayerType>() && !m_invincible.Keys.Contains(snakeEntity.get<Shared.Components.SnakeId>().id))
@@ -90,8 +97,9 @@ namespace Server
                                 if (distance <= headRadius + segmentRadius)
                                 {
                                     // the snake that head hit the segment will get removed.
-                                    toRemove.Add(snakeEntity.id);
-                                    updateKills.Add(otherEntity.id);
+                                    // It dies once, even when touching several segments.
+                                    deaths.Add((snakeEntity.id, otherEntity.get<Shared.Components.SnakeId>().id));
+                                    break;
                                 }
                             }
                         }
@@ -99,27 +107,22 @@ namespace Server
                 }
             }
 
-            foreach (uint id in toRemove)
+            // Credit every kill before removing anyone, as two snakes can kill each other
+            foreach (var (_, killerId) in deaths)
             {
-                snakeDeath(id);
-            }
-
-            foreach (uint id in updateKills)
-            {
-                Entity snake = m_entities[id];
                 foreach (Entity entity in m_entities.Values)
                 {
-                    if (entity.contains<KillCount>() && snake.get<SnakeId>().id == entity.get<SnakeId>().id)
+                    if (entity.contains<KillCount>() && entity.get<SnakeId>().id == killerId)
                     {
-                        KillCount killCountComponent = entity.get<KillCount>();
-                        killCountComponent.killCount += 1;
-
-                        var myMessage = new Shared.Messages.UpdateEntity(entity, elapsedTime);
-                        MessageQueueServer.instance.broadcastMessage(myMessage);
-
-                        
+                        entity.get<KillCount>().killCount += 1;
+                        MessageQueueServer.instance.broadcastMessage(new Shared.Messages.UpdateEntity(entity, elapsedTime));
                     }
                 }
+            }
+
+            foreach (var (headId, _) in deaths)
+            {
+                snakeDeath(headId);
             }
         }
 
@@ -146,6 +149,12 @@ namespace Server
 
         private void snakeDeath(uint id)
         {
+            // It may have already died this tick
+            if (!m_entities.ContainsKey(id))
+            {
+                return;
+            }
+
             if (m_entities[id].contains<Score>() && m_entities[id].contains<Position>())
             {
                 List<Shared.Entities.Entity> foodToAdd = new List<Shared.Entities.Entity>();
@@ -327,8 +336,7 @@ namespace Server
         /// </summary>
         private void handleConnect(int clientId)
         {
-            m_clients.Add(clientId);
-
+            // This runs on the listener thread, so the game state is left alone until the client joins
             MessageQueueServer.instance.sendMessage(clientId, new Shared.Messages.ConnectAck());
         }
 
@@ -341,12 +349,12 @@ namespace Server
         {
             m_clients.Remove(clientId);
 
-            Message message = new Shared.Messages.RemoveEntity(m_clientToEntityId[clientId]);
-            MessageQueueServer.instance.broadcastMessage(message);
-
-            removeEntity(m_clientToEntityId[clientId]);
-
-            m_clientToEntityId.Remove(clientId);
+            // Clients that never joined don't have a snake
+            if (m_clientToEntityId.Remove(clientId, out uint entityId))
+            {
+                MessageQueueServer.instance.broadcastMessage(new Shared.Messages.RemoveEntity(entityId));
+                removeEntity(entityId);
+            }
         }
 
         /// <summary>
@@ -354,7 +362,7 @@ namespace Server
         /// to see if they are interested in knowing about them during their
         /// updates.
         /// </summary>
-        private void addEntity(Entity entity)
+        internal void addEntity(Entity entity)
         {
             if (entity == null)
             {
@@ -421,9 +429,16 @@ namespace Server
         {
             Shared.Messages.Join messageJoin = (Shared.Messages.Join) message;
 
+            // One living snake per client
+            if (m_clientToEntityId.TryGetValue(clientId, out uint currentId) && m_entities.ContainsKey(currentId))
+            {
+                return;
+            }
+            m_clients.Add(clientId);
+
             int x = random.Next(minX + 100, maxX - 99);
             int y = random.Next(minY + 100, maxY - 99);
-            Entity player = Shared.Entities.Snake.createHead(++m_nextSnakeId, "Textures/head", messageJoin.name, new Vector2(x, y), 50, 0.2f, 0, 0);
+            Entity player = Shared.Entities.Snake.createHead(++m_nextSnakeId, "Textures/head", cleanName(messageJoin.name), new Vector2(x, y), 50, 0.2f, 0, 0);
             // player.add(new PlayerType("Player"));
             Entity tail = Shared.Entities.Tail.createTail(m_nextSnakeId, "Textures/tail", new Vector2(x - 50, y), 50, 0.2f, 0f);
             m_invincible[m_nextSnakeId] = 0;
@@ -460,6 +475,21 @@ namespace Server
 
             // Send all other known entities to the newly joined client
             reportAllEntities(clientId);
+        }
+
+        private bool ownsEntity(int clientId, uint entityId)
+        {
+            return m_clientToEntityId.TryGetValue(clientId, out uint ownedId) && ownedId == entityId;
+        }
+
+        /// <summary>
+        /// Clients crash when drawing characters their font doesn't have, so
+        /// only let printable ASCII through.
+        /// </summary>
+        private static string cleanName(string name)
+        {
+            string clean = new string(name.Where(c => c >= ' ' && c <= '~').Take(maxNameLength).ToArray()).Trim();
+            return clean.Length > 0 ? clean : "Player";
         }
 
         private int? entityToClientId(uint entityId)

@@ -66,12 +66,11 @@ namespace Server
             DateTime previousTime = DateTime.Now;
             while (running)
             {
-                // Busy wait until we hit the simulation update rate
-                // The busy wait isn't a great approach, but it is what we
-                // are going to do right now.
+                // Wait until we hit the simulation update rate
                 TimeSpan elapsedTime = DateTime.Now - previousTime;
                 while (elapsedTime < SIMULATION_UPDATE_RATE_MS)
                 {
+                    Thread.Sleep(1);
                     elapsedTime = DateTime.Now - previousTime;
                 }
                 previousTime = DateTime.Now;

@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Net;
+using System.IO;
 using System.Net.Sockets;
 using System.Threading;
 
@@ -11,22 +11,23 @@ namespace Client
     public class MessageQueueClient
     {
         private static MessageQueueClient m_instance;
-        private bool m_keepRunning = true;
-        private Thread m_threadSender;
-        private Thread m_threadReceiver;
         private Socket m_socketServer;
+        private NetworkStream m_stream;
 
-        private Mutex m_mutexSendMessages = new Mutex();
-        private ManualResetEvent m_eventSendMessages = new ManualResetEvent(false);
-        private ConcurrentQueue<Message> m_sendMessages = new ConcurrentQueue<Message>();
+        private readonly BlockingCollection<Message> m_sendMessages = new BlockingCollection<Message>();
         private Queue<Message> m_sendHistory = new Queue<Message>();
         private uint m_nextMessageId = 0;
 
         private Queue<Message> m_receivedMessages = new Queue<Message>();
-        private Mutex m_mutexReceivedMessages = new Mutex();
+        private readonly object m_receivedLock = new object();
 
-        private delegate Message TypeToMessage();
-        private Dictionary<Shared.Messages.Type, TypeToMessage> m_messageCommand = new Dictionary<Shared.Messages.Type, TypeToMessage>();
+        private static readonly Dictionary<Shared.Messages.Type, Func<Message>> m_messageCommand = new Dictionary<Shared.Messages.Type, Func<Message>>
+        {
+            [Shared.Messages.Type.ConnectAck] = () => new ConnectAck(),
+            [Shared.Messages.Type.NewEntity] = () => new NewEntity(),
+            [Shared.Messages.Type.UpdateEntity] = () => new UpdateEntity(),
+            [Shared.Messages.Type.RemoveEntity] = () => new RemoveEntity(),
+        };
 
         public static MessageQueueClient instance
         {
@@ -41,25 +42,18 @@ namespace Client
         }
 
         /// <summary>
-        /// Create two threads for the message queue:
+        /// Connect, then create two threads for the message queue:
         ///  1. Listen for incoming messages
         ///  2. Sending messages
         /// </summary>
         public bool initialize(string address, ushort port)
         {
-            IPAddress ipAddress = parseIPAddress(address);
-            IPEndPoint endpoint = new IPEndPoint(ipAddress, port);
-
-            m_socketServer = new Socket(endpoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-
-            m_messageCommand[Shared.Messages.Type.ConnectAck] = () => { return new ConnectAck(); };
-            m_messageCommand[Shared.Messages.Type.NewEntity] = () => { return new NewEntity(); };
-            m_messageCommand[Shared.Messages.Type.UpdateEntity] = () => { return new UpdateEntity(); };
-            m_messageCommand[Shared.Messages.Type.RemoveEntity] = () => { return new RemoveEntity(); };
+            m_socketServer = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
 
             try
             {
-                m_socketServer.Connect(endpoint);
+                m_socketServer.Connect(address, port);
+                m_stream = new NetworkStream(m_socketServer, ownsSocket: true);
                 initializeSender();
                 initializeReceiver();
             }
@@ -76,32 +70,18 @@ namespace Client
         /// </summary>
         public void shutdown()
         {
-            try 
-            {
-                if (m_instance != null)
-                {
-                    m_instance.m_keepRunning = false;
-                    m_instance.m_eventSendMessages.Set();
-                    m_instance.m_socketServer.Shutdown(SocketShutdown.Both);
-                    m_instance.m_socketServer.Disconnect(false);
-                    m_instance.m_socketServer.Close();
-                    m_instance = null;
-                }
-            }
-            catch (SocketException)
-            {
-            }
+            // Closing the connection also ends the receiver thread
+            m_sendMessages.CompleteAdding();
+            m_socketServer?.Close();
+            m_instance = null;
         }
 
         /// <summary>
-        /// Two steps in sending a message:
-        ///  1. Add the message the the message queue
-        ///  2. Signal the thread that performs the sending that a new message is available
+        /// Queue a message for the sender thread.
         /// </summary>
         public void sendMessage(Message message)
         {
-            m_sendMessages.Enqueue(message);
-            m_eventSendMessages.Set();
+            m_sendMessages.Add(message);
         }
 
         /// <summary>
@@ -118,22 +98,14 @@ namespace Client
         /// Returns the queue of all messages received since the last time
         /// this method was called.
         /// </summary>
-        public Queue<Message>? getMessages()
+        public Queue<Message> getMessages()
         {
-            if (m_receivedMessages.Count  == 0)
+            lock (m_receivedLock)
             {
-                return null;
+                Queue<Message> previous = m_receivedMessages;
+                m_receivedMessages = new Queue<Message>();
+                return previous;
             }
-
-            Queue<Message> empty = new Queue<Message>();
-            Queue<Message> previous = m_receivedMessages;
-
-            lock (m_mutexReceivedMessages)
-            {
-                m_receivedMessages = empty;
-            }
-
-            return previous;
         }
 
         /// <summary>
@@ -163,138 +135,59 @@ namespace Client
         /// </summary>
         private void initializeSender()
         {
-            m_threadSender = new Thread(() =>
+            startThread(() =>
             {
-                while (m_keepRunning)
+                foreach (var message in m_sendMessages.GetConsumingEnumerable())
                 {
-                    if (m_sendMessages.TryDequeue(out var item))
+                    // Need to track messages with a sequence number for server reconciliation
+                    if (message.messageId.HasValue)
                     {
-                        // Need to track messages with a sequence number for server reconciliation
-                        if (item.messageId.HasValue)
+                        lock (m_sendHistory)
                         {
-                            lock (m_sendHistory)
-                            {
-                                m_sendHistory.Enqueue(item);
-                            }
-                        }
-
-                        // Three items are sent: type, size, message body
-                        byte[] type = BitConverter.GetBytes((UInt16)item.type);
-                        byte[] body = item.serialize();
-                        byte[] size = BitConverter.GetBytes(body.Length);
-
-                        // Type
-                        if (BitConverter.IsLittleEndian)
-                        {
-                            Array.Reverse(type);
-                        }
-                        try
-                        {
-                            m_socketServer.Send(type);
-                        }
-                        catch (Exception)
-                        {
-                        }
-
-                        // Size
-                        if (BitConverter.IsLittleEndian)
-                        {
-                            Array.Reverse(size);
-                        }
-                        try 
-                        {
-                            m_socketServer.Send(size);
-
-                            // Message body
-                            m_socketServer.Send(body);
-                        }
-                        catch (Exception)
-                        {
+                            m_sendHistory.Enqueue(message);
                         }
                     }
-                    else
-                    {
-                        lock (m_mutexSendMessages)
-                        {
-                            m_eventSendMessages.WaitOne();
-                            m_eventSendMessages.Reset();
-                        }
-                    }
+                    MessageStream.Write(m_stream, message);
                 }
             });
-            m_threadSender.Start();
         }
 
         /// <summary>
-        // Set's up a thread that listens for incoming messages on the socket
-        // to the server.  If there is something to receive, the message is
-        // read, parsed, and added to the queue of received messages.
+        /// Sets up a thread that reads messages from the server and adds them
+        /// to the queue of received messages.
         /// </summary>
-        private void initializeReceiver() 
+        private void initializeReceiver()
         {
-            m_threadReceiver = new Thread(() =>
+            startThread(() =>
             {
-                byte[] type = new byte[sizeof(Shared.Messages.Type)];
-                byte[] size = new byte[sizeof(int)];
-
-                m_socketServer.ReceiveTimeout = 100;    // milliseconds
-
-                while (m_keepRunning)
+                while (true)
                 {
-                    try
+                    Message message = MessageStream.Read(m_stream, m_messageCommand);
+                    lock (m_receivedLock)
                     {
-                        // By definition, the first of the three messages is the message type
-                        int bytesReceived = m_socketServer.Receive(type);
-                        if (BitConverter.IsLittleEndian)
-                        {
-                            Array.Reverse(type);
-                        }
-                        if (bytesReceived > 0)
-                        {
-                            // Read the size of the message body
-                            m_socketServer.Receive(size);
-                            if (BitConverter.IsLittleEndian)
-                            {
-                                Array.Reverse(size);
-                            }
-
-                            // Read the message body
-                            byte[] body = new byte[BitConverter.ToInt32(size)];
-                            m_socketServer.Receive(body);
-                            // Deserialize the bytes into the actual message
-                            Message message = m_messageCommand[(Shared.Messages.Type)BitConverter.ToUInt16(type)]();
-                            message.parse(body);
-
-                            lock (m_mutexReceivedMessages)
-                            {
-                                m_receivedMessages.Enqueue(message);
-                            }
-                        }
+                        m_receivedMessages.Enqueue(message);
                     }
-                    catch (SocketException)
-                    {
-                        // We expect this when a timeout occurs on the receive
-                    }
-
                 }
             });
-            m_threadReceiver.Start();
         }
 
-        private static IPAddress parseIPAddress(string address)
+        /// <summary>
+        /// Runs the action on a background thread until the connection ends.
+        /// </summary>
+        private static void startThread(Action action)
         {
-            IPAddress ipAddress;
-            if (address == "localhost")
+            new Thread(() =>
             {
-                IPHostEntry ipHost = Dns.GetHostEntry(Dns.GetHostName());
-                ipAddress = ipHost.AddressList[0];
-            }
-            else
-            {
-                ipAddress = IPAddress.Parse(address);
-            }
-
-            return ipAddress;
+                try
+                {
+                    action();
+                }
+                catch (Exception e) when (e is IOException || e is ObjectDisposedException)
+                {
+                    Console.WriteLine("Connection to the server ended: {0}", e.Message);
+                }
+            })
+            { IsBackground = true }.Start();
         }
     }
 }

@@ -5,7 +5,7 @@ namespace CS5410.Particles
 {
     public class Particle
     {
-        public Particle(Vector2 center, Vector2 direction, float speed, Vector2 size, TimeSpan lifetime)
+        public Particle(Vector2 center, Vector2 direction, float speed, Vector2 size, TimeSpan lifetime, Color color)
         {
             this.name = m_nextName++;
             this.center = center;
@@ -13,7 +13,7 @@ namespace CS5410.Particles
             this.speed = speed;
             this.size = size;
             this.lifetime = lifetime;
-            this.rotation = 0;
+            this.color = color;
         }
 
         // Update method now takes a TimeSpan for elapsedTime
@@ -26,9 +26,6 @@ namespace CS5410.Particles
             center.X += (float)(elapsedTime.TotalMilliseconds * speed * direction.X);
             center.Y += (float)(elapsedTime.TotalMilliseconds * speed * direction.Y);
 
-            // Rotate proportional to its speed
-            rotation += (speed / 0.5f) * (float)elapsedTime.TotalSeconds; // rotation scaled by time
-
             // Return true if this particle is still alive
             return alive < lifetime;
         }
@@ -36,7 +33,9 @@ namespace CS5410.Particles
         public long name;
         public Vector2 size;
         public Vector2 center;
-        public float rotation;
+        public Color color;
+        // From 1 when it appears to 0 when it is gone
+        public float remaining => MathHelper.Clamp(1 - (float)(alive / lifetime), 0, 1);
         private Vector2 direction;
         private float speed;
         private TimeSpan lifetime;

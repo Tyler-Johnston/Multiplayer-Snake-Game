@@ -1,7 +1,7 @@
+using Client.Rendering;
 using CS5410.Controls;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
-using Shared;
 using Shared.Components;
 using Shared.Entities;
 using System;
@@ -14,8 +14,6 @@ namespace Client.Systems
     /// </summary>
     public class KeyboardInput : Shared.Systems.System
     {
-        private const int VPW = 1300;
-        private const int VPH = 750;
         // The mouse has to be this far off an axis for the snake to go diagonally
         private const int MouseAxisWidth = 100;
 
@@ -54,16 +52,15 @@ namespace Client.Systems
         {
             // Keep the last position while the mouse is outside the window
             var mouse = Mouse.GetState().Position;
-            if (new Rectangle(0, 0, VPW, VPH).Contains(mouse))
+            if (new Rectangle(0, 0, Camera.Width, Camera.Height).Contains(mouse))
             {
                 m_mouse = mouse;
             }
 
             var head = snake.get<Position>().position;
-            float viewportX = Math.Clamp(head.X - VPW / 2, 0, Arena.Size - VPW);
-            float viewportY = Math.Clamp(head.Y - VPH / 2, 0, Arena.Size - VPH);
-            float x = m_mouse.X + viewportX - head.X;
-            float y = m_mouse.Y + viewportY - head.Y;
+            var toMouse = m_mouse.ToVector2() + Camera.follow(head) - head;
+            float x = toMouse.X;
+            float y = toMouse.Y;
 
             if (Math.Abs(x) < MouseAxisWidth || Math.Abs(y) < MouseAxisWidth)
             {

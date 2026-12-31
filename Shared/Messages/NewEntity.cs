@@ -51,22 +51,6 @@ namespace Shared.Messages
                 this.trail = new List<Vector2>(entity.get<Trail>().points);
             }
 
-            if (entity.contains<FoodSpriteType>())
-            {
-                this.hasFoodSpriteType = true;
-                this.foodSpriteType = entity.get<FoodSpriteType>().foodSpriteType;
-            }
-
-            if (entity.contains<Appearance>())
-            {
-                this.hasAppearance = true;
-                this.texture = entity.get<Appearance>().texture;
-            }
-            else
-            {
-                this.texture = "";
-            }
-
             if (entity.contains<Position>())
             {
                 this.hasPosition = true;
@@ -98,7 +82,6 @@ namespace Shared.Messages
         }
         public NewEntity() : base(Type.NewEntity)
         {
-            this.texture = "";
             this.inputs = new List<Components.Input.Type>();
         }
 
@@ -132,14 +115,6 @@ namespace Shared.Messages
         // Trail
         public bool hasTrail { get; private set; } = false;
         public List<Vector2> trail { get; private set; } = new List<Vector2>();
-
-        // FoodSpriteType
-        public bool hasFoodSpriteType { get; private set; } = false;
-        public string foodSpriteType { get; private set; }
-
-        // Appearance
-        public bool hasAppearance { get; private set; } = false;
-        public string texture { get; private set; }
 
         // Position
         public bool hasPosition { get; private set; } = false;
@@ -203,21 +178,6 @@ namespace Shared.Messages
                     data.AddRange(BitConverter.GetBytes(point.X));
                     data.AddRange(BitConverter.GetBytes(point.Y));
                 }
-            }
-
-            data.AddRange(BitConverter.GetBytes(hasFoodSpriteType));
-            if (hasFoodSpriteType)
-            {
-                data.AddRange(BitConverter.GetBytes(foodSpriteType.Length));
-                data.AddRange(Encoding.UTF8.GetBytes(foodSpriteType));
-            }
-
-
-            data.AddRange(BitConverter.GetBytes(hasAppearance));
-            if (hasAppearance)
-            {
-                data.AddRange(BitConverter.GetBytes(texture.Length));
-                data.AddRange(Encoding.UTF8.GetBytes(texture));
             }
 
             data.AddRange(BitConverter.GetBytes(hasPosition));
@@ -312,28 +272,6 @@ namespace Shared.Messages
                     trail.Add(new Vector2(BitConverter.ToSingle(data, offset), BitConverter.ToSingle(data, offset + sizeof(Single))));
                     offset += 2 * sizeof(Single);
                 }
-            }
-
-            this.hasFoodSpriteType = BitConverter.ToBoolean(data, offset);
-            offset += sizeof(bool);
-            if (hasFoodSpriteType)
-            {
-                int foodSpriteTypeSize = BitConverter.ToInt32(data, offset);
-                offset += sizeof(Int32);
-                this.foodSpriteType = Encoding.UTF8.GetString(data, offset, foodSpriteTypeSize);
-                offset += foodSpriteTypeSize;
-            }
-
-
-
-            this.hasAppearance = BitConverter.ToBoolean(data, offset);
-            offset += sizeof(bool);
-            if (hasAppearance)
-            {
-                int textureSize = BitConverter.ToInt32(data, offset);
-                offset += sizeof(Int32);
-                this.texture = Encoding.UTF8.GetString(data, offset, textureSize);
-                offset += textureSize;
             }
 
             this.hasPosition = BitConverter.ToBoolean(data, offset);

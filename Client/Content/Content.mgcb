@@ -13,250 +13,87 @@
 
 #---------------------------------- Content ---------------------------------#
 
-#begin Fonts/menu.spritefont
+#begin Fonts/pixel.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
-/processorParam:TextureFormat=Compressed
-/build:Fonts/menu.spritefont
-
-#begin Fonts/menu-select.spritefont
-/importer:FontDescriptionImporter
-/processor:FontDescriptionProcessor
-/processorParam:PremultiplyAlpha=True
-/processorParam:TextureFormat=Compressed
-/build:Fonts/menu-select.spritefont
-
-#begin background.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:background.png
+/build:Fonts/pixel.spritefont
 
-#begin Sounds/Riverside Ride Long Loop.mp3
-/importer:Mp3Importer
-/processor:SongProcessor
-/processorParam:Quality=Best
-/build:Sounds/Riverside Ride Long Loop.mp3
-
-#begin Textures/head.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/head.png
-
-#begin Textures/turn-point.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/turn-point.png
-
-#begin Textures/body.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/body.png
-
-#begin Textures/tail.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/tail.png
-
-#begin Textures/body_enemy.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/body_enemy.png
-
-#begin Textures/tail_enemy.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/tail_enemy.png
-
-#begin Textures/head_enemy.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/head_enemy.png
-
-#begin Textures/particle.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/particle.png
-
-#begin Textures/egg.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/egg.png
-
-#begin Textures/egg2.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/egg2.png
-
-#begin Textures/fire.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyColor=255,0,255,255
-/processorParam:ColorKeyEnabled=True
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:MakeSquare=False
-/processorParam:TextureFormat=Color
-/build:Textures/fire.png
-
-#begin Sounds/Food/crunch.1.ogg
-/importer:Mp3Importer
+#begin Sounds/music.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.1.ogg
+/build:Sounds/music.ogg
 
-#begin Sounds/Food/crunch.2.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/death.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.2.ogg
+/build:Sounds/Effects/death.ogg
 
-#begin Sounds/Food/crunch.3.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/eat.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.3.ogg
+/build:Sounds/Effects/eat.ogg
 
-#begin Sounds/Food/crunch.4.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/impact.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.4.ogg
+/build:Sounds/Effects/impact.ogg
 
-#begin Sounds/Food/crunch.5.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/kill.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.5.ogg
+/build:Sounds/Effects/kill.ogg
 
-#begin Sounds/Food/crunch.6.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/lead.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.6.ogg
+/build:Sounds/Effects/lead.ogg
 
-#begin Sounds/Food/crunch.7.ogg
-/importer:Mp3Importer
+#begin Sounds/Effects/menu-back.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Food/crunch.7.ogg
+/build:Sounds/Effects/menu-back.ogg
 
-#begin Sounds/Death/3grunt1.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/menu-denied.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt1.mp3
+/build:Sounds/Effects/menu-denied.ogg
 
-#begin Sounds/Death/3grunt1.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/menu-move.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt1.mp3
+/build:Sounds/Effects/menu-move.ogg
 
-#begin Sounds/Death/3grunt2.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/menu-select.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt2.mp3
+/build:Sounds/Effects/menu-select.ogg
 
-#begin Sounds/Death/3grunt3.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/menu-type.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt3.mp3
+/build:Sounds/Effects/menu-type.ogg
 
-#begin Sounds/Death/3grunt4.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/other-death.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt4.mp3
+/build:Sounds/Effects/other-death.ogg
 
-#begin Sounds/Death/3grunt5.mp3
-/importer:Mp3Importer
+#begin Sounds/Effects/spawn.ogg
+/importer:OggImporter
 /processor:SoundEffectProcessor
 /processorParam:Quality=Best
-/build:Sounds/Death/3grunt5.mp3
-
-#begin Sounds/Death/3grunt6.mp3
-/importer:Mp3Importer
-/processor:SoundEffectProcessor
-/processorParam:Quality=Best
-/build:Sounds/Death/3grunt6.mp3
+/build:Sounds/Effects/spawn.ogg

@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System.Collections.Generic;
 using Client;
-using Microsoft.Xna.Framework.Media;
 using System;
 
 namespace CS5410
@@ -14,16 +13,9 @@ namespace CS5410
         private bool m_loaded = false;
         public string m_name = "None";
         public string m_controlScheme = "None";
-        private Texture2D m_background;
         private bool initialSetupCompleted = false;
-        private SpriteFont m_font;
         private GameModel m_gameModel = new GameModel();
-        private Song m_music;
         private bool m_joined = false;
-        public int ScreenWidth { get; set; }
-        public int ScreenHeight { get; set; }
-        public int m_viewportOffsetX = 0;
-        public int m_viewportOffsetY = 0;
 
         public bool InitialSetUpCompleted
         {
@@ -36,12 +28,7 @@ namespace CS5410
             if (!m_loaded)
             {
                 MessageQueueClient.instance.initialize("localhost", 3000);
-                m_gameModel.initialize(contentManager, ScreenWidth, ScreenHeight);
-                m_font = contentManager.Load<SpriteFont>("Fonts/menu");
-                m_background = contentManager.Load<Texture2D>("background");
-                m_music = contentManager.Load<Song>("Sounds/Riverside Ride Long Loop");
-                MediaPlayer.Play(m_music);
-                MediaPlayer.IsRepeating = true;
+                m_gameModel.initialize(contentManager, m_spriteBatch.GraphicsDevice);
                 m_loaded = true;
             }
         }
@@ -87,8 +74,6 @@ namespace CS5410
         {
             if (initialSetupCompleted)
             {
-                m_spriteBatch.Begin();
-                m_spriteBatch.End();
                 m_gameModel.render(gameTime.ElapsedGameTime, m_spriteBatch);
             }
         }

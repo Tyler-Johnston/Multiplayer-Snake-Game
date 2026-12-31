@@ -47,8 +47,9 @@ namespace Shared.Systems
 
         public static void recordTrail(Entity snake)
         {
-            float spacing = snake.get<Size>().size.X;
-            snake.get<Trail>().record(snake.get<Position>().position, (pieceCount(snake) + 1) * spacing);
+            // A little extra, so there is somewhere to grow into
+            float maxLength = bodyLength(snake) + snake.get<Size>().size.X;
+            snake.get<Trail>().record(snake.get<Position>().position, maxLength);
         }
 
         /// <summary>
@@ -58,6 +59,11 @@ namespace Shared.Systems
         {
             return snake.get<Trail>().sample(snake.get<Size>().size.X, pieceCount(snake));
         }
+
+        /// <summary>
+        /// The distance from the head to the tail.
+        /// </summary>
+        public static float bodyLength(Entity snake) => pieceCount(snake) * snake.get<Size>().size.X;
 
         // A tail, plus one segment for each food eaten
         private static int pieceCount(Entity snake) => snake.get<Score>().score + 1;

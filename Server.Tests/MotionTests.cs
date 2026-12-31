@@ -152,7 +152,7 @@ namespace Server.Tests
 
         private static Entity createSnake()
         {
-            return Snake.create(1, "Textures/head", "test", new Vector2(1000, 1000), 0, 50, 0.2f);
+            return Snake.create(1, "test", new Vector2(1000, 1000), 0, 50, 0.2f);
         }
 
         private static Shared.Components.Input.Type randomInput(Random random)

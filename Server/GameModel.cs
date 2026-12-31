@@ -184,7 +184,7 @@ namespace Server
 
         internal void addFood(Vector2 position, int size)
         {
-            Entity food = Shared.Entities.Food.create(m_nextFoodId++, "Textures/egg", position, size);
+            Entity food = Shared.Entities.Food.create(m_nextFoodId++, position, size);
             m_foodList.Add(food);
             addEntity(food);
             MessageQueueServer.instance.broadcastMessage(new Shared.Messages.NewEntity(food));
@@ -321,7 +321,7 @@ namespace Server
                 return;
             }
             var (position, orientation) = findSpawn();
-            Entity player = Snake.create(++m_nextSnakeId, "Textures/head", cleanName(messageJoin.name), position, orientation, snakeSize, snakeMoveRate);
+            Entity player = Snake.create(++m_nextSnakeId, cleanName(messageJoin.name), position, orientation, snakeSize, snakeMoveRate);
             m_invincible[m_nextSnakeId] = 0;
 
             // Everyone already here is new to a client joining for the first time
@@ -331,9 +331,7 @@ namespace Server
             }
             MessageQueueServer.instance.sendMessage(clientId, new NewEntity(player));
 
-            // Other clients can't control it, and see it as an enemy
-            player.remove<Appearance>();
-            player.add(new Appearance("Textures/head_enemy"));
+            // Other clients can't control it
             player.remove<Shared.Components.Input>();
             Message messageNewPlayer = new NewEntity(player);
             foreach (int otherId in m_clients)

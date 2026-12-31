@@ -1,4 +1,6 @@
-﻿using System;
+﻿using Client.Audio;
+using Client.Rendering;
+using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -9,8 +11,7 @@ namespace CS5410
 {
     public class MainMenuView : GameStateView
     {
-        private SpriteFont m_fontMenu;
-        private SpriteFont m_fontMenuSelect;
+        private Ui m_ui;
 
         private enum MenuState
         {
@@ -21,13 +22,15 @@ namespace CS5410
             Quit
         }
 
+        // In the same order as the states
+        private static readonly string[] Labels = { "New game", "High scores", "Controls", "Credits", "Quit" };
+
         private MenuState m_currentSelection = MenuState.NewGame;
         private bool m_waitForKeyRelease = false;
 
         public override void loadContent(ContentManager contentManager)
         {
-            m_fontMenu = contentManager.Load<SpriteFont>("Fonts/menu");
-            m_fontMenuSelect = contentManager.Load<SpriteFont>("Fonts/menu-select");
+            m_ui = new Ui(contentManager, m_spriteBatch.GraphicsDevice);
         }
         public override GameStateEnum processInput(GameTime gameTime)
         {
@@ -40,6 +43,7 @@ namespace CS5410
                     if ((int)(m_currentSelection + 1) <= maxValue)
                     {
                         m_currentSelection = m_currentSelection + 1;
+                        Sounds.play(Sound.MenuMove);
                         m_waitForKeyRelease = true;
                     }
                 }
@@ -49,6 +53,7 @@ namespace CS5410
                     if ((int)(m_currentSelection - 1) >= lowestValue)
                     {
                         m_currentSelection = m_currentSelection - 1;
+                        Sounds.play(Sound.MenuMove);
                         m_waitForKeyRelease = true;
                     }
                 }
@@ -82,37 +87,23 @@ namespace CS5410
 
             return GameStateEnum.MainMenu;
         }
-        public override void update(GameTime gameTime)
-        {
-        }
         public override void render(GameTime gameTime)
         {
-            m_spriteBatch.Begin();
-
-            // I split the first one's parameters on separate lines to help you see them better
-            float bottom = drawMenuItem(
-                m_currentSelection == MenuState.NewGame ? m_fontMenuSelect : m_fontMenu, 
-                "New Game",
-                200, 
-                m_currentSelection == MenuState.NewGame ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(m_currentSelection == MenuState.HighScores ? m_fontMenuSelect : m_fontMenu, "High Scores", bottom, m_currentSelection == MenuState.HighScores ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(m_currentSelection == MenuState.CustomizeControls ? m_fontMenuSelect : m_fontMenu, "Customize Controls", bottom, m_currentSelection == MenuState.CustomizeControls ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(m_currentSelection == MenuState.Credits ? m_fontMenuSelect : m_fontMenu, "Credits", bottom, m_currentSelection == MenuState.Credits ? Color.Yellow : Color.Blue);
-            drawMenuItem(m_currentSelection == MenuState.Quit ? m_fontMenuSelect : m_fontMenu, "Quit", bottom, m_currentSelection == MenuState.Quit ? Color.Yellow : Color.Blue);
-
+            const int rowHeight = 54;
+            Ui.begin(m_spriteBatch);
+            var area = m_ui.page(m_spriteBatch, "Multiplayer Snake", 480, Labels.Length * rowHeight + 24, "Up and Down to move    Enter to select");
+            var row = new Rectangle(area.X + 12, area.Y + 12, area.Width - 24, rowHeight);
+            for (int i = 0; i < Labels.Length; i++)
+            {
+                Color color = m_ui.row(m_spriteBatch, row, i == (int)m_currentSelection);
+                m_ui.text(m_spriteBatch, Labels[i], row.Center.X, row.Y + 12, color, Ui.Medium, Align.Center);
+                row.Y += rowHeight;
+            }
             m_spriteBatch.End();
         }
 
-        private float drawMenuItem(SpriteFont font, string text, float y, Color color)
+        public override void update(GameTime gameTime)
         {
-            Vector2 stringSize = font.MeasureString(text);
-            m_spriteBatch.DrawString(
-                font,
-                text,
-                new Vector2(m_graphics.PreferredBackBufferWidth / 2 - stringSize.X / 2, y),
-                color);
-
-            return y + stringSize.Y;
         }
     }
 }

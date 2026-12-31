@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using Client.Rendering;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -7,12 +8,11 @@ namespace CS5410
 {
     public class CreditsView : GameStateView
     {
-        private SpriteFont m_font;
-        private const string MESSAGE = "Developed by Tyler Johnston & Liam McDonald\n& Chase Cheney";
+        private Ui m_ui;
 
         public override void loadContent(ContentManager contentManager)
         {
-            m_font = contentManager.Load<SpriteFont>("Fonts/menu");
+            m_ui = new Ui(contentManager, m_spriteBatch.GraphicsDevice);
         }
 
         public override GameStateEnum processInput(GameTime gameTime)
@@ -27,12 +27,17 @@ namespace CS5410
 
         public override void render(GameTime gameTime)
         {
-            m_spriteBatch.Begin();
-
-            Vector2 stringSize = m_font.MeasureString(MESSAGE);
-            m_spriteBatch.DrawString(m_font, MESSAGE,
-                new Vector2(m_graphics.PreferredBackBufferWidth / 2 - stringSize.X / 2, m_graphics.PreferredBackBufferHeight / 2 - stringSize.Y), Color.Yellow);
-
+            Ui.begin(m_spriteBatch);
+            var area = m_ui.page(m_spriteBatch, "Credits", 570, 348, "Esc to go back");
+            int x = area.Center.X;
+            m_ui.text(m_spriteBatch, "Developed by", x, area.Y + 27, Palette.MutedText, align: Align.Center);
+            m_ui.text(m_spriteBatch, "Tyler Johnston", x, area.Y + 57, Palette.Text, Ui.Medium, Align.Center);
+            m_ui.text(m_spriteBatch, "Liam McDonald", x, area.Y + 96, Palette.Text, Ui.Medium, Align.Center);
+            m_ui.text(m_spriteBatch, "Chase Cheney", x, area.Y + 135, Palette.Text, Ui.Medium, Align.Center);
+            m_ui.text(m_spriteBatch, "Music by", x, area.Y + 189, Palette.MutedText, align: Align.Center);
+            m_ui.text(m_spriteBatch, "Alec and Adam Weesner", x, area.Y + 216, Palette.Text, Ui.Medium, Align.Center);
+            m_ui.text(m_spriteBatch, "Sound effects by", x, area.Y + 267, Palette.MutedText, align: Align.Center);
+            m_ui.text(m_spriteBatch, "Leohpaz", x, area.Y + 294, Palette.Text, Ui.Medium, Align.Center);
             m_spriteBatch.End();
         }
 

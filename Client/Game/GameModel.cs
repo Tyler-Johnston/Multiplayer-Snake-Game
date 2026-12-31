@@ -8,38 +8,22 @@ using Shared.Entities;
 using System;
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
-using Microsoft.Xna.Framework.Audio;
-using Microsoft.Xna.Framework.Media;
+using System.Linq;
+using Client.Audio;
 
 namespace Client
 {
     public class GameModel
     {
-        private ContentManager m_contentManager;
         public Dictionary<uint, Entity> m_entities = new Dictionary<uint, Entity>();
         private readonly Systems.Prediction m_prediction = new Systems.Prediction();
         private Systems.Network m_systemNetwork;
         private Systems.KeyboardInput m_systemKeyboardInput;
         private Systems.Interpolation m_systemInterpolation = new Systems.Interpolation();
         private Systems.Renderer m_systemRenderer = new Systems.Renderer();
-        private SoundEffect m_crunch1;
-        private SoundEffect m_crunch2;
-        private SoundEffect m_crunch3;
-        private SoundEffect m_crunch4;
-        private SoundEffect m_crunch5;
-        private SoundEffect m_crunch6;
-        private SoundEffect m_crunch7;
-
-        private SoundEffect m_grunt1;
-        private SoundEffect m_grunt2;
-        private SoundEffect m_grunt3;
-        private SoundEffect m_grunt4;
-        private SoundEffect m_grunt5;
-        private SoundEffect m_grunt6;
+        private readonly GameSounds m_sounds = new GameSounds();
         public string controlScheme = "None";
         private bool isControlSet = false;
-
-        private Random random = new Random();
 
         public GameModel()
         {
@@ -65,6 +49,7 @@ namespace Client
             m_systemNetwork.update(elapsedTime, MessageQueueClient.instance.getMessages());
             m_systemKeyboardInput.update(elapsedTime);
             m_systemInterpolation.update(elapsedTime);
+            m_sounds.update(elapsedTime, m_entities.Values.Where(entity => entity.contains<Shared.Components.Trail>()));
         }
 
         public void render(TimeSpan elapsedTime, SpriteBatch spriteBatch)
@@ -77,26 +62,9 @@ namespace Client
         /// of this "game', start by initializing the systems and then
         /// loading the art assets.
         /// </summary>
-        public bool initialize(ContentManager contentManager, int screenWidth, int screenHeight)
+        public bool initialize(ContentManager contentManager, GraphicsDevice graphicsDevice)
         {
-            m_contentManager = contentManager;
-            
-            m_crunch1 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.1");
-            m_crunch2 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.2");
-            m_crunch3 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.3");
-            m_crunch4 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.4");
-            m_crunch5 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.5");
-            m_crunch6 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.6");
-            m_crunch7 = contentManager.Load<SoundEffect>("Sounds/Food/crunch.7");
-
-            m_grunt1 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt1");
-            m_grunt2 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt2");
-            m_grunt3 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt3");
-            m_grunt4 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt4");
-            m_grunt5 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt5");
-            m_grunt6 = contentManager.Load<SoundEffect>("Sounds/Death/3grunt6");
-
-            m_systemRenderer.ContentManager = m_contentManager;
+            m_systemRenderer.initialize(contentManager, graphicsDevice);
             
             m_systemNetwork.registerNewEntityHandler(handleNewEntity);
             m_systemNetwork.registerRemoveEntityHandler(handleRemoveEntity);
@@ -165,18 +133,6 @@ namespace Client
             if (message.hasTrail)
             {
                 entity.add(new Shared.Components.Trail(message.trail));
-            }
-
-            if (message.hasFoodSpriteType)
-            {
-                entity.add(new Shared.Components.FoodSpriteType(message.foodSpriteType));
-            }
-
-
-            if (message.hasAppearance)
-            {
-                Texture2D texture = m_contentManager.Load<Texture2D>(message.texture);
-                entity.add(new Components.Sprite(texture));
             }
 
             if (message.hasPosition)
@@ -248,46 +204,12 @@ namespace Client
             {
                 if (m_entities[id].contains<Shared.Components.Food>())
                 {
-                    int num = random.Next(1,8);
-                    switch (num)
-                    {
-                        case 1: m_crunch1.Play();
-                        break;
-                        case 2: m_crunch2.Play();
-                        break;
-                        case 3: m_crunch3.Play();
-                        break;
-                        case 4: m_crunch4.Play();
-                        break;
-                        case 5: m_crunch5.Play();
-                        break;
-                        case 6: m_crunch6.Play();
-                        break;
-                        case 7: m_crunch7.Play();
-                        break;
-                    }
-                    Vector2 foodPosition = m_entities[id].get<Shared.Components.Position>().position;
-                    m_systemRenderer.triggerOnEatParticles(foodPosition);
+                    m_systemRenderer.triggerOnEatParticles(m_entities[id]);
                 }
                 if (m_entities[id].contains<Shared.Components.SnakeId>())
                 {
-                    int num = random.Next(1,7);
-                    switch (num)
-                    {
-                        case 1: m_grunt1.Play();
-                        break;
-                        case 2: m_grunt2.Play();
-                        break;
-                        case 3: m_grunt3.Play();
-                        break;
-                        case 4: m_grunt4.Play();
-                        break;
-                        case 5: m_grunt5.Play();
-                        break;
-                        case 6: m_grunt6.Play();
-                        break;
-                    }
-                    m_systemRenderer.triggerOnDeathParticles(id);
+                    m_sounds.snakeDied(m_entities[id]);
+                    m_systemRenderer.triggerOnDeathParticles(m_entities[id]);
                     RecordHighScore(m_entities[id]);
                     if (m_entities[id].contains<Shared.Components.Input>())
                     {
@@ -313,6 +235,7 @@ namespace Client
                 isPlayerAlive = true;
                 m_prediction.reset();
                 m_systemRenderer.setPlayer(entity.id);
+                m_sounds.playerSpawned(entity);
             }
         }
 

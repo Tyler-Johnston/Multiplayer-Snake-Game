@@ -1,4 +1,6 @@
-﻿using System;
+﻿using Client.Audio;
+using Client.Rendering;
+using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -9,11 +11,10 @@ namespace CS5410.Controls
 {
     public class CustomizeControlsView : GameStateView
     {
-        private SpriteFont m_fontMenu;
-        private SpriteFont m_fontMenuSelect;
-        private bool m_waitForKeyRelease = false;
+        private Ui m_ui;
+        // Enter is usually still down from the main menu
+        private bool m_waitForKeyRelease = true;
         private bool m_waitingForKeyPress = false;
-        private const string MESSAGE = "Select 'enter' followed by your new desired key binding";
         private enum MenuState
         {
             UpControl,
@@ -21,12 +22,20 @@ namespace CS5410.Controls
             RightControl,
             DownControl
         }
+        // In the same order as the states
+        private static readonly (string label, string control)[] Rows =
+        {
+            ("Turn up", "TurnUp"),
+            ("Turn left", "TurnLeft"),
+            ("Turn right", "TurnRight"),
+            ("Turn down", "TurnDown"),
+        };
+
         private MenuState m_currentSelection = MenuState.UpControl;
 
         public override void loadContent(ContentManager contentManager)
         {
-            m_fontMenu = contentManager.Load<SpriteFont>("Fonts/menu");
-            m_fontMenuSelect = contentManager.Load<SpriteFont>("Fonts/menu-select");
+            m_ui = new Ui(contentManager, m_spriteBatch.GraphicsDevice);
         }
         public override GameStateEnum processInput(GameTime gameTime)
         {
@@ -41,6 +50,7 @@ namespace CS5410.Controls
                     if ((int)m_currentSelection < maxValue)
                     {
                         m_currentSelection += 1;
+                        Sounds.play(Sound.MenuMove);
                         m_waitForKeyRelease = true;
                     }
                 }
@@ -50,12 +60,14 @@ namespace CS5410.Controls
                     if ((int)m_currentSelection > minValue)
                     {
                         m_currentSelection -= 1;
+                        Sounds.play(Sound.MenuMove);
                         m_waitForKeyRelease = true;
                     }
                 }
                 else if (keyboardState.IsKeyDown(Keys.Enter))
                 {
                     m_waitingForKeyPress = true;
+                    Sounds.play(Sound.MenuType);
                     m_waitForKeyRelease = true;
                 }
             }
@@ -81,6 +93,7 @@ namespace CS5410.Controls
                             break;
                     }
                     m_waitingForKeyPress = false;
+                    Sounds.play(Sound.MenuSelect);
                     m_waitForKeyRelease = true;
                 }
             }
@@ -92,6 +105,8 @@ namespace CS5410.Controls
 
             if (keyboardState.IsKeyDown(Keys.Escape))
             {
+                m_waitingForKeyPress = false;
+                m_waitForKeyRelease = true;
                 return GameStateEnum.MainMenu;
             }
 
@@ -100,61 +115,24 @@ namespace CS5410.Controls
 
         public override void render(GameTime gameTime)
         {
-            m_spriteBatch.Begin();
-
-            // Draw the message at the top
-            Vector2 messageSize = m_fontMenu.MeasureString(MESSAGE);
-            m_spriteBatch.DrawString(m_fontMenu, MESSAGE, new Vector2(m_graphics.PreferredBackBufferWidth / 2 - messageSize.X / 2, 100), Color.White);
-
-            // Increment the starting position for menu items
-            float bottom = 150 + messageSize.Y;
-
-            // Drawing menu items
-            bottom = drawMenuItem(
-                m_currentSelection == MenuState.UpControl ? m_fontMenuSelect : m_fontMenu, 
-                $"Turn Up: {ControlsManager.Controls["TurnUp"]}",
-                bottom, 
-                m_currentSelection == MenuState.UpControl ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(
-                m_currentSelection == MenuState.LeftControl ? m_fontMenuSelect : m_fontMenu, 
-                $"Turn Left: {ControlsManager.Controls["TurnLeft"]}",
-                bottom, 
-                m_currentSelection == MenuState.LeftControl ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(
-                m_currentSelection == MenuState.RightControl ? m_fontMenuSelect : m_fontMenu, 
-                $"Turn Right: {ControlsManager.Controls["TurnRight"]}",
-                bottom, 
-                m_currentSelection == MenuState.RightControl ? Color.Yellow : Color.Blue);
-            bottom = drawMenuItem(
-                m_currentSelection == MenuState.DownControl ? m_fontMenuSelect : m_fontMenu, 
-                $"Turn Down: {ControlsManager.Controls["TurnDown"]}",
-                bottom, 
-                m_currentSelection == MenuState.DownControl ? Color.Yellow : Color.Blue);
-
-            // Visual feedback for setting a new key
-            if (m_waitingForKeyPress)
+            const int rowHeight = 60;
+            string hint = m_waitingForKeyPress ? "Press the new key" : "Enter to change    Esc to go back";
+            Ui.begin(m_spriteBatch);
+            var area = m_ui.page(m_spriteBatch, "Controls", 600, Rows.Length * rowHeight + 24, hint);
+            var row = new Rectangle(area.X + 12, area.Y + 12, area.Width - 24, rowHeight);
+            for (int i = 0; i < Rows.Length; i++)
             {
-                string waitingMessage = "Press a new key...";
-                Vector2 waitingMessageSize = m_fontMenu.MeasureString(waitingMessage);
-                m_spriteBatch.DrawString(
-                    m_fontMenu, 
-                    waitingMessage, 
-                    new Vector2(m_graphics.PreferredBackBufferWidth / 2 - waitingMessageSize.X / 2, bottom + 20), 
-                    Color.Red);
+                bool selected = i == (int)m_currentSelection;
+                bool waiting = selected && m_waitingForKeyPress;
+                Color color = m_ui.row(m_spriteBatch, row, selected);
+                m_ui.text(m_spriteBatch, Rows[i].label, row.X + 18, row.Y + 15, color, Ui.Medium);
+
+                string key = waiting ? "..." : ControlsManager.Controls[Rows[i].control].ToString();
+                int width = Math.Max(51, m_ui.width(key, Ui.Medium) + 36);
+                m_ui.key(m_spriteBatch, key, new Rectangle(row.Right - 12 - width, row.Y + 6, width, 45), waiting);
+                row.Y += rowHeight;
             }
             m_spriteBatch.End();
-        }
-
-        private float drawMenuItem(SpriteFont font, string text, float y, Color color)
-        {
-            Vector2 stringSize = font.MeasureString(text);
-            m_spriteBatch.DrawString(
-                font,
-                text,
-                new Vector2(m_graphics.PreferredBackBufferWidth / 2 - stringSize.X / 2, y),
-                color);
-
-            return y + stringSize.Y;
         }
 
         public override void update(GameTime gameTime)

@@ -211,7 +211,7 @@ namespace Server.Tests
 
         private static Entity addSnake(GameModel model, int snakeId, int score, params Vector2[] trail)
         {
-            var snake = Snake.create(snakeId, "Textures/head", "test", trail[^1], 0, 50, 0);
+            var snake = Snake.create(snakeId, "test", trail[^1], 0, 50, 0);
             snake.get<Score>().score = score;
             snake.remove<Trail>();
             snake.add(new Trail(trail));

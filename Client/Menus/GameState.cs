@@ -2,6 +2,8 @@
 using Microsoft.Xna.Framework.Graphics;
 using System.Collections.Generic;
 using Client;
+using Client.Audio;
+using Client.Rendering;
 using CS5410.Controls;
 using CS5410.HighScores;
 
@@ -11,6 +13,8 @@ namespace CS5410
     {
         private GraphicsDeviceManager m_graphics;
         private IGameState m_currentState;
+        private SpriteBatch m_backgroundBatch;
+        private ArenaPainter m_background;
         private Dictionary<GameStateEnum, IGameState> m_states;
 
         public GameState()
@@ -22,8 +26,10 @@ namespace CS5410
 
         protected override void Initialize()
         {
-            m_graphics.PreferredBackBufferWidth = 1300;
-            m_graphics.PreferredBackBufferHeight = 750;
+            m_graphics.PreferredBackBufferWidth = Camera.Width;
+            m_graphics.PreferredBackBufferHeight = Camera.Height;
+            // Needed for the floor to repeat, as its size isn't a power of two
+            m_graphics.GraphicsProfile = GraphicsProfile.HiDef;
 
             m_graphics.ApplyChanges();
 
@@ -44,10 +50,6 @@ namespace CS5410
                 item.Value.initialize(this.GraphicsDevice, m_graphics);
             }
 
-            // pass in the screen height and width to gameplay view so it will be used for the world size in game model
-            ((GamePlayView)m_states[GameStateEnum.GamePlay]).ScreenHeight = m_graphics.PreferredBackBufferHeight;
-            ((GamePlayView)m_states[GameStateEnum.GamePlay]).ScreenWidth = m_graphics.PreferredBackBufferWidth;
-
             // We are starting with the main menu
             m_currentState = m_states[GameStateEnum.MainMenu];
 
@@ -56,6 +58,12 @@ namespace CS5410
 
         protected override void LoadContent()
         {
+            m_backgroundBatch = new SpriteBatch(GraphicsDevice);
+            m_background = new ArenaPainter(GraphicsDevice, new Shapes(GraphicsDevice));
+
+            Sounds.load(Content);
+            Sounds.playMusic(Content);
+
             // Give all game states a chance to load their content
             foreach (var item in m_states)
             {
@@ -95,6 +103,17 @@ namespace CS5410
                 {
                     m_states[nextStateEnum].loadContent(Content);
                 }
+                if (m_currentState != m_states[nextStateEnum])
+                {
+                    if (nextStateEnum == GameStateEnum.MainMenu)
+                    {
+                        Sounds.play(Sound.MenuBack);
+                    }
+                    else if (m_currentState is MainMenuView)
+                    {
+                        Sounds.play(Sound.MenuSelect);
+                    }
+                }
                 m_currentState = m_states[nextStateEnum];
             }
 
@@ -104,6 +123,13 @@ namespace CS5410
         protected override void Draw(GameTime gameTime)
         {
             GraphicsDevice.Clear(Color.Black);
+
+            // The game draws its own arena
+            if (m_currentState is not GamePlayView)
+            {
+                float drift = (float)gameTime.TotalGameTime.TotalSeconds * 12;
+                m_background.drawFloor(m_backgroundBatch, new Vector2(drift, drift / 2));
+            }
 
             m_currentState.render(gameTime);
 

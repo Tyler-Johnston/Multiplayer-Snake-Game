@@ -25,7 +25,6 @@ namespace Server
         private const float foodUpdateInterval = 5f;
         private float foodUpdateTime = 0f;
         private const float foodAnimateInterval = 1f;
-        private float foodAnimateTime = 0f;
         private int minFoodSize = 20;
         private int maxFoodSize = 70;
         private const int maxNameLength = 12;

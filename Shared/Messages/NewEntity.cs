@@ -110,7 +110,7 @@ namespace Shared.Messages
 
         // Name
         public bool hasName { get; private set; } = false;
-        public string name { get; private set; }
+        public string name { get; private set; } = "";
 
         // Trail
         public bool hasTrail { get; private set; } = false;

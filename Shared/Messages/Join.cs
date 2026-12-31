@@ -4,7 +4,7 @@ namespace Shared.Messages
 {
     public class Join : Message
     {
-        public String name;
+        public String name = "";
         public Join() : base(Type.Join)
         {
 

@@ -12,7 +12,7 @@ namespace Server.Systems
         public delegate void DisconnectHandler(int clientId);
 
         private Dictionary<Shared.Messages.Type, Handler> m_commandMap = new Dictionary<Shared.Messages.Type, Handler>();
-        private DisconnectHandler m_disconnectHandler;
+        private DisconnectHandler? m_disconnectHandler;
 
         private readonly Func<uint, int?> m_ownerOf;
         private readonly PlayerMovement m_movement;

@@ -3,7 +3,9 @@
 A real-time multiplayer take on Snake. Eat orbs to grow the longest snake in the arena, and get other players to crash into you.
 
 <p align="center">
-  <img src="Snake-Gameplay.gif" alt="A long pink snake eating orbs while two other snakes crash into it and burst">
+  <a href="Snake-Gameplay.mp4"><img src="Snake-Gameplay.gif" alt="A long pink snake eating orbs while two other snakes crash into it and burst"></a>
+  <br>
+  <a href="Snake-Gameplay.mp4">Watch with music and sound</a>
 </p>
 
 ## Playing
